@@ -1,42 +1,40 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/server/middleware";
 import type { LedgerSnapshot } from "@/core/ledger/types";
 
 export const getLedger = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }): Promise<LedgerSnapshot> => {
-    const { supabase, userId } = context;
+    const { sql, userId } = context;
 
     const [accounts, entries, bills, rules] = await Promise.all([
-      supabase.from("fin_accounts").select("*").eq("user_id", userId).order("kind").order("name"),
-      supabase
-        .from("fin_entries")
-        .select(
-          "id,account_id,bill_id,date,description,description_raw,amount,flow,category,entity,status,origin,reference_month,installment_number,total_installments,superseded,raw",
-        )
-        .eq("user_id", userId)
-        .eq("superseded", false)
-        .order("date", { ascending: false })
-        .limit(5000),
-      supabase.from("fin_bills").select("*").eq("user_id", userId).eq("superseded", false),
-      supabase.from("fin_rules").select("*").eq("user_id", userId).order("priority"),
+      sql`SELECT * FROM fin_accounts WHERE user_id = ${userId} ORDER BY kind, name`,
+      sql`
+        SELECT id, account_id, bill_id, date, description, description_raw, amount, flow, category, entity,
+               status, origin, reference_month, installment_number, total_installments, superseded, raw
+        FROM fin_entries
+        WHERE user_id = ${userId} AND superseded = false
+        ORDER BY date DESC
+        LIMIT 5000`,
+      sql`SELECT * FROM fin_bills WHERE user_id = ${userId} AND superseded = false`,
+      sql`SELECT * FROM fin_rules WHERE user_id = ${userId} ORDER BY priority`,
     ]);
 
-    const err = accounts.error ?? entries.error ?? bills.error ?? rules.error;
-    if (err) throw new Error(err.message);
-
     const lastSync =
-      (accounts.data ?? [])
-        .map((a) => a.last_synced_at)
+      accounts
+        .map((a) => a.last_synced_at as string | null)
         .filter(Boolean)
         .sort()
         .pop() ?? null;
 
     // Somente campos de exibição do payload bruto (nada de documentos, contas ou ids).
-    const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-    const entryRows = (entries.data ?? []).map((e) => {
-      const r = (e as { raw?: unknown }).raw;
-      const o = (r && typeof r === "object" && !Array.isArray(r) ? r : {}) as Record<string, any>;
+    const str = (v: unknown) =>
+      typeof v === "string" && v.trim() ? v.trim() : null;
+    const entryRows = entries.map((e) => {
+      const r = e.raw as unknown;
+      const o = (
+        r && typeof r === "object" && !Array.isArray(r) ? r : {}
+      ) as Record<string, any>;
       return {
         ...e,
         raw: {
@@ -51,16 +49,16 @@ export const getLedger = createServerFn({ method: "GET" })
     });
 
     return {
-      accounts: (accounts.data ?? []) as never,
+      accounts: [...accounts] as never,
       entries: entryRows as never,
-      bills: (bills.data ?? []) as never,
-      rules: (rules.data ?? []) as never,
+      bills: [...bills] as never,
+      rules: [...rules] as never,
       lastSync,
     };
   });
 
 export const updateEntry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator(
     (input: {
       id: string;
@@ -75,66 +73,56 @@ export const updateEntry = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
-    const { data: current, error: readErr } = await supabase
-      .from("fin_entries")
-      .select("id,account_id,description,description_raw,category,entity,manual_fields")
-      .eq("id", data.id)
-      .eq("user_id", userId)
-      .single();
-    if (readErr) throw new Error(readErr.message);
+    const { sql, userId } = context;
+    const { defined } = await import("@/server/db.server");
+    const [current] = await sql`
+      SELECT id, account_id, description, description_raw, category, entity, manual_fields
+      FROM fin_entries WHERE id = ${data.id} AND user_id = ${userId}`;
+    if (!current) throw new Error("Lançamento não encontrado");
 
-    // Campos editados à mão viram autoridade: a IA nunca mais sobrescreve.
-    const manual = new Set<string>(((current.manual_fields as string[] | null) ?? []).map(String));
+    // Campos editados à mão viram autoridade: a classificação automática nunca mais sobrescreve.
+    const manual = new Set<string>(
+      ((current.manual_fields as string[] | null) ?? []).map(String),
+    );
     for (const k of ["description", "category", "entity", "flow"] as const) {
       if (data.patch[k] !== undefined) manual.add(k);
     }
 
-    const patch = {
-      ...data.patch,
-      status: data.patch.status ?? "classified",
+    const p = data.patch;
+    const patch = defined({
+      category: p.category,
+      entity: p.entity,
+      description: p.description,
+      flow: p.flow,
+      status: p.status ?? "classified",
       manual_fields: [...manual],
-    };
-    const { error } = await supabase
-      .from("fin_entries")
-      .update(patch as never)
-      .eq("id", data.id)
-      .eq("user_id", userId);
-    if (error) throw new Error(error.message);
+    });
+    await sql`UPDATE fin_entries SET ${sql(patch)} WHERE id = ${data.id} AND user_id = ${userId}`;
 
-    // Aprende a edição como regra do estabelecimento naquele cartão/conta
-    if (data.learn !== false && (data.patch.entity || data.patch.category || data.patch.description)) {
-      const { merchantKey } = await import("./classify");
-      const key = merchantKey(current.description_raw || current.description || "");
+    // Aprende a edição como regra do estabelecimento naquele cartão/conta.
+    if (data.learn !== false && (p.entity || p.category || p.description)) {
+      const { merchantKey } = await import("@/core/ledger/classify");
+      const key = merchantKey(
+        current.description_raw || current.description || "",
+      );
       if (key) {
-        const { data: existing } = await supabase
-          .from("fin_rules")
-          .select("id")
-          .eq("user_id", userId)
-          .eq("match_key", key)
-          .eq("account_id", current.account_id)
-          .maybeSingle();
-        const payload = {
-          user_id: userId,
-          match_key: key,
-          account_id: current.account_id,
-          priority: 50,
-          entity: data.patch.entity ?? null,
-          category: data.patch.category ?? null,
-          clean_name: data.patch.description ?? null,
-          sample: current.description_raw ?? current.description,
-        };
+        const [existing] = await sql`
+          SELECT id FROM fin_rules
+          WHERE user_id = ${userId} AND match_key = ${key} AND account_id = ${current.account_id}`;
         if (existing) {
-          await supabase
-            .from("fin_rules")
-            .update({
-              entity: payload.entity ?? undefined,
-              category: payload.category ?? undefined,
-              clean_name: payload.clean_name ?? undefined,
-            } as never)
-            .eq("id", existing.id);
+          const rulePatch = defined({
+            entity: p.entity,
+            category: p.category,
+            clean_name: p.description,
+          });
+          if (Object.keys(rulePatch).length) {
+            await sql`UPDATE fin_rules SET ${sql(rulePatch)} WHERE id = ${existing.id}`;
+          }
         } else {
-          await supabase.from("fin_rules").insert(payload as never);
+          await sql`
+            INSERT INTO fin_rules (user_id, match_key, account_id, priority, entity, category, clean_name, sample)
+            VALUES (${userId}, ${key}, ${current.account_id}, 50, ${p.entity ?? null}, ${p.category ?? null},
+                    ${p.description ?? null}, ${current.description_raw ?? current.description})`;
         }
       }
     }
@@ -142,26 +130,38 @@ export const updateEntry = createServerFn({ method: "POST" })
   });
 
 export const updateAccount = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator(
     (input: {
       id: string;
-      patch: Partial<{ name: string; default_entity: string; closing_day: number; due_day: number; active: boolean }>;
+      patch: Partial<{
+        name: string;
+        default_entity: string;
+        closing_day: number;
+        due_day: number;
+        active: boolean;
+      }>;
     }) => input,
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
-    const { error } = await supabase
-      .from("fin_accounts")
-      .update(data.patch as never)
-      .eq("id", data.id)
-      .eq("user_id", userId);
-    if (error) throw new Error(error.message);
+    const { sql, userId } = context;
+    const { defined } = await import("@/server/db.server");
+    const p = data.patch;
+    const patch = defined({
+      name: p.name,
+      default_entity: p.default_entity,
+      closing_day: p.closing_day,
+      due_day: p.due_day,
+      active: p.active,
+    });
+    if (Object.keys(patch).length) {
+      await sql`UPDATE fin_accounts SET ${sql(patch)} WHERE id = ${data.id} AND user_id = ${userId}`;
+    }
     return { ok: true };
   });
 
 export const saveRule = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator(
     (input: {
       id?: string;
@@ -174,9 +174,8 @@ export const saveRule = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
+    const { sql, userId } = context;
     const row = {
-      user_id: userId,
       match_key: data.match_key.trim().toLowerCase(),
       account_id: data.account_id,
       entity: data.entity,
@@ -185,54 +184,57 @@ export const saveRule = createServerFn({ method: "POST" })
       active: data.active ?? true,
       priority: 50,
     };
-    const { error } = data.id
-      ? await supabase.from("fin_rules").update(row as never).eq("id", data.id).eq("user_id", userId)
-      : await supabase.from("fin_rules").insert(row as never);
-    if (error) throw new Error(error.message);
+    if (data.id) {
+      await sql`UPDATE fin_rules SET ${sql(row)} WHERE id = ${data.id} AND user_id = ${userId}`;
+    } else {
+      await sql`INSERT INTO fin_rules ${sql({ ...row, user_id: userId })}`;
+    }
     return { ok: true };
   });
 
 export const deleteRule = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
-    const { error } = await supabase.from("fin_rules").delete().eq("id", data.id).eq("user_id", userId);
-    if (error) throw new Error(error.message);
+    const { sql, userId } = context;
+    await sql`DELETE FROM fin_rules WHERE id = ${data.id} AND user_id = ${userId}`;
     return { ok: true };
   });
 
 /** Reaplica todas as regras aos lançamentos ainda não revisados manualmente. */
 export const applyRules = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context;
-    const { classifyEntry } = await import("./classify");
+    const { sql, userId } = context;
+    const { classifyEntry } = await import("@/core/ledger/classify");
 
-    const [{ data: accounts }, { data: rules }, { data: entries }] = await Promise.all([
-      supabase.from("fin_accounts").select("*").eq("user_id", userId),
-      supabase.from("fin_rules").select("*").eq("user_id", userId),
-      supabase
-        .from("fin_entries")
-        .select("id,account_id,description,description_raw,category,entity,status")
-        .eq("user_id", userId)
-        .eq("superseded", false)
-        .limit(5000),
+    const [accounts, rules, entries] = await Promise.all([
+      sql`SELECT * FROM fin_accounts WHERE user_id = ${userId}`,
+      sql`SELECT * FROM fin_rules WHERE user_id = ${userId}`,
+      sql`
+        SELECT id, account_id, description, description_raw, category, entity, status
+        FROM fin_entries WHERE user_id = ${userId} AND superseded = false
+        LIMIT 5000`,
     ]);
 
     let changed = 0;
-    for (const e of entries ?? []) {
-      const account = (accounts ?? []).find((a) => a.id === e.account_id);
-      const c = classifyEntry(e as never, account as never, (rules ?? []) as never);
+    for (const e of entries) {
+      const account = accounts.find((a) => a.id === e.account_id);
+      const c = classifyEntry(
+        e as never,
+        account as never,
+        [...rules] as never,
+      );
       if (!c.ruleId) continue;
       const patch: Record<string, unknown> = {};
       if (c.entity !== e.entity) patch.entity = c.entity;
       if (c.category !== e.category) patch.category = c.category;
-      if (c.description && c.description !== e.description) patch.description = c.description;
+      if (c.description && c.description !== e.description)
+        patch.description = c.description;
       if (e.status !== "classified") patch.status = "classified";
       patch.rule_id = c.ruleId;
       if (Object.keys(patch).length > 1 || e.status !== "classified") {
-        await supabase.from("fin_entries").update(patch as never).eq("id", e.id);
+        await sql`UPDATE fin_entries SET ${sql(patch)} WHERE id = ${e.id} AND user_id = ${userId}`;
         changed++;
       }
     }

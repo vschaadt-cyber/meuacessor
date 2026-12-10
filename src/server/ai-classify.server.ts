@@ -1,15 +1,17 @@
 /**
  * Núcleo de classificação automática (servidor).
- * Ordem: regras aprendidas/histórico do próprio usuário primeiro, Gemini depois.
+ * Ordem: regras aprendidas/histórico do próprio usuário primeiro, IA (Claude) depois.
+ * Sem chave de IA, só o consenso do histórico é aplicado.
  * NUNCA sobrescreve campos presentes em manual_fields.
  */
-import { generateText } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "./ai-gateway.server";
-import { CATEGORY_IDS } from "./finance/catalog";
+import { FALLBACK_CATEGORIES } from "@/core/ledger/categories";
+import type { Sql } from "./db.server";
+import { AI_MODEL, aiEnabled, askText } from "./ai.server";
 import { pickSimilar, tokens, type MatchExample } from "@/core/merchant-match";
 
-export const MODEL = "google/gemini-3-flash-preview";
+export const MODEL = AI_MODEL;
+const CATEGORY_IDS = FALLBACK_CATEGORIES.map((c) => c.slug);
 export const CONFIDENCE_THRESHOLD = 0.75;
 
 const Suggestion = z.object({
@@ -21,14 +23,13 @@ const Suggestion = z.object({
 export type AiSuggestion = z.infer<typeof Suggestion>;
 
 /** Categorias de gasto ativas do usuário (fin_categories); catálogo antigo só como fallback. */
-export async function allowedCategories(supabase: any, userId: string): Promise<string[]> {
-  const { data } = await supabase
-    .from("fin_categories")
-    .select("slug")
-    .eq("user_id", userId)
-    .eq("active", true)
-    .eq("kind", "expense");
-  const slugs = (data ?? []).map((c: { slug: string }) => c.slug).filter(Boolean);
+export async function allowedCategories(
+  sql: Sql,
+  userId: string,
+): Promise<string[]> {
+  const rows = await sql`
+    SELECT slug FROM fin_categories WHERE user_id = ${userId} AND active AND kind = 'expense'`;
+  const slugs = rows.map((c) => c.slug as string).filter(Boolean);
   return slugs.length > 0 ? slugs : [...CATEGORY_IDS];
 }
 
@@ -39,7 +40,9 @@ export function extractRawSignals(raw: unknown): {
   method: string | null;
 } {
   const obj = (v: unknown): Record<string, unknown> | null =>
-    v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+    v && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : null;
   const str = (v: unknown): string | null => {
     if (typeof v !== "string") return null;
     const t = v.trim();
@@ -59,7 +62,9 @@ export function extractRawSignals(raw: unknown): {
   };
 }
 
-export function historyConsensus(examples: MatchExample[]): { merchant: string; category: string } | null {
+export function historyConsensus(
+  examples: MatchExample[],
+): { merchant: string; category: string } | null {
   if (examples.length < 2) return null;
   const top = Math.max(...examples.map((e) => e.similarity));
   if (top < 0.85) return null;
@@ -104,15 +109,25 @@ export function signalsBlock(s: {
   method: string | null;
 }): string {
   const parts: string[] = [];
-  if (s.merchantName) parts.push(`- nome do beneficiário informado pelo banco: "${s.merchantName}"`);
+  if (s.merchantName)
+    parts.push(
+      `- nome do beneficiário informado pelo banco: "${s.merchantName}"`,
+    );
   if (s.method) parts.push(`- forma de pagamento: ${s.method}`);
   if (s.providerCategory)
-    parts.push(`- categoria sugerida pelo banco (sinal fraco, nunca acima do histórico do usuário): ${s.providerCategory}`);
+    parts.push(
+      `- categoria sugerida pelo banco (sinal fraco, nunca acima do histórico do usuário): ${s.providerCategory}`,
+    );
   if (parts.length === 0) return "";
   return `\n${parts.join("\n")}\n\nSe o nome do beneficiário for mais informativo que o texto bancário genérico, use-o como base do merchant.`;
 }
 
-export function buildPrompt(description: string, amount: number, extra: string, allowed: string[] = [...CATEGORY_IDS]) {
+export function buildPrompt(
+  description: string,
+  amount: number,
+  extra: string,
+  allowed: string[] = [...CATEGORY_IDS],
+) {
   return `Você classifica lançamentos financeiros brasileiros.
 
 Categorias permitidas (use exatamente o id): ${allowed.join(", ")}.
@@ -128,7 +143,10 @@ Responda SOMENTE um JSON válido, sem texto extra, no formato:
 Regras: merchant sem códigos, parcelas ou sufixos de operadora; category obrigatoriamente um dos ids; subcategory curta (até 3 palavras) ou null; confidence entre 0 e 1 refletindo sua certeza real.`;
 }
 
-export function parseSuggestion(text: string, allowed: string[] = [...CATEGORY_IDS]): AiSuggestion | null {
+export function parseSuggestion(
+  text: string,
+  allowed: string[] = [...CATEGORY_IDS],
+): AiSuggestion | null {
   const cleaned = text
     .trim()
     .replace(/^```(?:json)?/i, "")
@@ -138,7 +156,9 @@ export function parseSuggestion(text: string, allowed: string[] = [...CATEGORY_I
   const end = cleaned.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
   try {
-    const parsed = Suggestion.safeParse(JSON.parse(cleaned.slice(start, end + 1)));
+    const parsed = Suggestion.safeParse(
+      JSON.parse(cleaned.slice(start, end + 1)),
+    );
     if (!parsed.success) return null;
     // categoria fora da lista do usuário nunca é aplicada
     return allowed.includes(parsed.data.category) ? parsed.data : null;
@@ -147,18 +167,16 @@ export function parseSuggestion(text: string, allowed: string[] = [...CATEGORY_I
   }
 }
 
-export async function askGemini(
+/** Pede sugestão à IA. Retorna null se a IA estiver desligada ou a resposta for inválida. */
+export async function askAi(
   description: string,
   amount: number,
   extra: string,
   allowed: string[] = [...CATEGORY_IDS],
 ): Promise<AiSuggestion | null> {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) throw new Error("Configuração de IA indisponível.");
-  const gateway = createLovableAiGatewayProvider(key);
-  const { text } = await generateText({
-    model: gateway(MODEL),
-    prompt: buildPrompt(description, amount, extra, allowed),
+  if (!aiEnabled()) return null;
+  const text = await askText(buildPrompt(description, amount, extra, allowed), {
+    maxOutputTokens: 300,
   });
   return parseSuggestion(text, allowed);
 }
@@ -173,30 +191,29 @@ export interface ClassifyResult {
 }
 
 /** Classifica UM lançamento já lido do banco. */
-export async function classifyOne(supabase: Any, userId: string, id: string): Promise<ClassifyResult> {
-  const { data: entry, error: readErr } = await supabase
-    .from("fin_entries")
-    .select("id,description,description_raw,amount,category,status,manual_fields,raw")
-    .eq("id", id)
-    .eq("user_id", userId)
-    .single();
-  if (readErr || !entry) throw new Error("Lançamento não encontrado.");
+export async function classifyOne(
+  sql: Sql,
+  userId: string,
+  id: string,
+): Promise<ClassifyResult> {
+  const [entry] = await sql`
+    SELECT id, description, description_raw, amount, category, status, manual_fields, raw
+    FROM fin_entries WHERE id = ${id} AND user_id = ${userId}`;
+  if (!entry) throw new Error("Lançamento não encontrado.");
 
   const source = (entry.description_raw || entry.description || "").trim();
-  if (!source) return { ok: false, model: MODEL, suggestion: null, applied: [] };
+  if (!source)
+    return { ok: false, model: MODEL, suggestion: null, applied: [] };
 
-  const manual = new Set<string>(((entry.manual_fields as string[] | null) ?? []).map(String));
+  const manual = new Set<string>(
+    ((entry.manual_fields as string[] | null) ?? []).map(String),
+  );
 
-  const { data: history } = await supabase
-    .from("fin_entries")
-    .select("description,description_raw,category,amount")
-    .eq("user_id", userId)
-    .eq("superseded", false)
-    .neq("id", id)
-    .neq("category", "outros")
-    .not("description", "is", null)
-    .order("date", { ascending: false })
-    .limit(500);
+  const history = await sql`
+    SELECT description, description_raw, category, amount FROM fin_entries
+    WHERE user_id = ${userId} AND superseded = false AND id <> ${id}
+      AND category <> 'outros' AND description IS NOT NULL
+    ORDER BY date DESC LIMIT 500`;
 
   const signals = extractRawSignals(entry.raw);
   const matchText = [signals.merchantName, source].filter(Boolean).join(" ");
@@ -216,20 +233,25 @@ export async function classifyOne(supabase: Any, userId: string, id: string): Pr
 
   const consensus = historyConsensus(examples);
 
-  // Histórico/recorrência primeiro; Gemini só quando não há consenso confiável.
-  const allowed = await allowedCategories(supabase, userId);
-  const suggestion = await askGemini(
+  // Histórico/recorrência primeiro; a IA complementa (e é dispensável).
+  const allowed = await allowedCategories(sql, userId);
+  const suggestion = await askAi(
     source,
     Number(entry.amount),
     signalsBlock(signals) + historyBlock(examples),
     allowed,
   );
-  if (!suggestion && !consensus) return { ok: false, model: MODEL, suggestion: null, applied: [] };
+  if (!suggestion && !consensus)
+    return { ok: false, model: MODEL, suggestion: null, applied: [] };
 
-  const resolution: "history_consensus" | "gemini" = consensus ? "history_consensus" : "gemini";
+  const resolution: "history_consensus" | "ai" = consensus
+    ? "history_consensus"
+    : "ai";
   const finalMerchant = consensus?.merchant ?? suggestion!.merchant;
   const finalCategory = consensus?.category ?? suggestion!.category;
-  const confidence = consensus ? Math.max(0.9, suggestion?.confidence ?? 0) : suggestion!.confidence;
+  const confidence = consensus
+    ? Math.max(0.9, suggestion?.confidence ?? 0)
+    : suggestion!.confidence;
 
   const applied: string[] = [];
   const patch: Record<string, unknown> = {};
@@ -241,18 +263,22 @@ export async function classifyOne(supabase: Any, userId: string, id: string): Pr
     patch["description"] = finalMerchant;
     applied.push("description");
   }
-  if (applied.length > 0) patch["status"] = confidence >= CONFIDENCE_THRESHOLD ? "classified" : "review";
+  if (applied.length > 0)
+    patch["status"] =
+      confidence >= CONFIDENCE_THRESHOLD ? "classified" : "review";
 
   const prevRaw =
-    entry.raw && typeof entry.raw === "object" && !Array.isArray(entry.raw) ? (entry.raw as Record<string, unknown>) : {};
+    entry.raw && typeof entry.raw === "object" && !Array.isArray(entry.raw)
+      ? (entry.raw as Record<string, unknown>)
+      : {};
   patch["raw"] = {
     ...prevRaw,
     ai_classification: {
       merchant: finalMerchant,
       category: finalCategory,
       resolution,
-      gemini_merchant: suggestion?.merchant ?? null,
-      gemini_category: suggestion?.category ?? null,
+      ai_merchant: suggestion?.merchant ?? null,
+      ai_category: suggestion?.category ?? null,
       subcategory: suggestion?.subcategory ?? null,
       confidence,
       model: MODEL,
@@ -268,19 +294,24 @@ export async function classifyOne(supabase: Any, userId: string, id: string): Pr
     },
   };
 
-  const { error: updErr } = await supabase.from("fin_entries").update(patch).eq("id", id).eq("user_id", userId);
-  if (updErr) throw new Error(updErr.message);
+  patch["raw"] = sql.json(patch["raw"] as never);
+  await sql`UPDATE fin_entries SET ${sql(patch)} WHERE id = ${id} AND user_id = ${userId}`;
 
   return { ok: true, model: MODEL, suggestion: suggestion ?? null, applied };
 }
 
 /** Classifica uma lista de lançamentos novos (usado após sincronizar/importar). */
-export async function classifyMany(supabase: Any, userId: string, ids: string[], max = 60) {
+export async function classifyMany(
+  sql: Sql,
+  userId: string,
+  ids: string[],
+  max = 60,
+) {
   let done = 0;
   let failed = 0;
   for (const id of ids.slice(0, max)) {
     try {
-      const r = await classifyOne(supabase, userId, id);
+      const r = await classifyOne(sql, userId, id);
       if (r.ok) done++;
       else failed++;
     } catch {
@@ -291,16 +322,16 @@ export async function classifyMany(supabase: Any, userId: string, ids: string[],
 }
 
 /** Ids pendentes (review ou sem categoria definida), sem tocar no que é manual. */
-export async function pendingEntryIds(supabase: Any, userId: string, limit = 50): Promise<string[]> {
-  const { data } = await supabase
-    .from("fin_entries")
-    .select("id,status,category,manual_fields")
-    .eq("user_id", userId)
-    .eq("superseded", false)
-    .or("status.eq.review,category.eq.outros")
-    .order("date", { ascending: false })
-    .limit(limit);
-  return (data ?? [])
+export async function pendingEntryIds(
+  sql: Sql,
+  userId: string,
+  limit = 50,
+): Promise<string[]> {
+  const data = await sql`
+    SELECT id, status, category, manual_fields FROM fin_entries
+    WHERE user_id = ${userId} AND superseded = false AND (status = 'review' OR category = 'outros')
+    ORDER BY date DESC LIMIT ${limit}`;
+  return data
     .filter((e: Any) => {
       const m = new Set<string>((e.manual_fields ?? []).map(String));
       return !(m.has("category") && m.has("description"));

@@ -20,11 +20,32 @@ export function db(): postgres.Sql {
           serialize: (v: number) => String(v),
           parse: (v: string) => Number(v),
         },
+        // date volta como "AAAA-MM-DD" (igual ao que o app sempre usou).
+        date: {
+          to: 1082,
+          from: [1082],
+          serialize: (v: string) => v,
+          parse: (v: string) => v,
+        },
+        // timestamptz volta como texto ISO.
+        timestamptz: {
+          to: 1184,
+          from: [1184],
+          serialize: (v: string | Date) =>
+            v instanceof Date ? v.toISOString() : v,
+          parse: (v: string) => new Date(v).toISOString(),
+        },
       },
-      transform: { undefined: null },
     });
   }
   return client;
 }
 
 export type Sql = postgres.Sql;
+
+/** Remove chaves `undefined` (o SQL gravaria NULL nelas). */
+export function defined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, v]) => v !== undefined),
+  ) as Partial<T>;
+}

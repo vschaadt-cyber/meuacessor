@@ -34,7 +34,8 @@ function LoginPage() {
       const res = await doLogin({ data: { email, password } });
       if (!res.ok) return setError(res.error);
       // Só aceita voltar para caminhos internos.
-      const target = back && back.startsWith("/") && !back.startsWith("//") ? back : "/";
+      const target =
+        back && back.startsWith("/") && !back.startsWith("//") ? back : "/";
       await navigate({ href: target });
     } catch {
       setError("Não foi possível entrar agora. Tente novamente.");
@@ -45,14 +46,24 @@ function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <form onSubmit={onSubmit} className="w-full max-w-sm space-y-5 rounded-2xl border bg-white p-8 shadow-sm">
+      <form
+        onSubmit={onSubmit}
+        className="w-full max-w-sm space-y-5 rounded-2xl border bg-white p-8 shadow-sm"
+      >
         <div className="flex items-center gap-2">
           <Wallet className="h-6 w-6 text-slate-900" />
           <h1 className="text-xl font-semibold text-slate-900">Meu Acessor</h1>
         </div>
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="password">Senha</Label>

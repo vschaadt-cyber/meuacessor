@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { generateText } from "ai";
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "../ai-gateway.server";
+import { requireAuth } from "@/server/middleware";
 
 const CATEGORY_VALUES = [
   "mercado",
@@ -80,14 +81,30 @@ function normalizeDate(v: unknown): string {
   }
   // "11 JUN 2026" or "4 MAI" (pt-BR abbreviated month)
   const PT_MONTHS: Record<string, string> = {
-    jan: "01", fev: "02", mar: "03", abr: "04", mai: "05", jun: "06",
-    jul: "07", ago: "08", set: "09", out: "10", nov: "11", dez: "12",
+    jan: "01",
+    fev: "02",
+    mar: "03",
+    abr: "04",
+    mai: "05",
+    jun: "06",
+    jul: "07",
+    ago: "08",
+    set: "09",
+    out: "10",
+    nov: "11",
+    dez: "12",
   };
-  const pt = v.toLowerCase().match(/^(\d{1,2})\s+([a-zç]{3})(?:\w*)?(?:\s+(\d{2,4}))?/);
+  const pt = v
+    .toLowerCase()
+    .match(/^(\d{1,2})\s+([a-zç]{3})(?:\w*)?(?:\s+(\d{2,4}))?/);
   if (pt && PT_MONTHS[pt[2]]) {
     const dd = pt[1].padStart(2, "0");
     const mm = PT_MONTHS[pt[2]];
-    const yr = pt[3] ? (pt[3].length === 2 ? `20${pt[3]}` : pt[3]) : String(new Date().getFullYear());
+    const yr = pt[3]
+      ? pt[3].length === 2
+        ? `20${pt[3]}`
+        : pt[3]
+      : String(new Date().getFullYear());
     return `${yr}-${mm}-${dd}`;
   }
   const d = new Date(v);
@@ -102,29 +119,49 @@ function normalizeCategory(v: unknown): (typeof CATEGORY_VALUES)[number] {
   if (parsed.success) return parsed.data;
   if (k.includes("mercad") || k.includes("super")) return "mercado";
   if (k.includes("combust") || k.includes("posto")) return "combustivel";
-  if (k.includes("restaur") || k.includes("food") || k.includes("ifood")) return "restaurantes";
-  if (k.includes("saude") || k.includes("saúde") || k.includes("farm")) return "saude";
+  if (k.includes("restaur") || k.includes("food") || k.includes("ifood"))
+    return "restaurantes";
+  if (k.includes("saude") || k.includes("saúde") || k.includes("farm"))
+    return "saude";
   if (k.includes("educ")) return "educacao";
   if (k.includes("assinat") || k.includes("subscr")) return "assinaturas";
-  if (k.includes("transp") || k.includes("uber") || k.includes("99")) return "transporte";
+  if (k.includes("transp") || k.includes("uber") || k.includes("99"))
+    return "transporte";
   if (k.includes("lazer") || k.includes("entret")) return "lazer";
   if (k.includes("casa") || k.includes("home")) return "casa";
   return "outros";
 }
 
-function detectSourceId(_issuer?: string | null, _cardHint?: string | null, _filename?: string): string | undefined {
+function detectSourceId(
+  _issuer?: string | null,
+  _cardHint?: string | null,
+  _filename?: string,
+): string | undefined {
   // Always return undefined so the store creates a custom source from the issuer label.
   return undefined;
 }
 
-function inferReferenceMonth(refMonth?: string | null, dates: string[] = []): string {
+function inferReferenceMonth(
+  refMonth?: string | null,
+  dates: string[] = [],
+): string {
   if (typeof refMonth === "string") {
     const m = refMonth.match(/(\d{4})-(\d{2})/);
     if (m) return `${m[1]}-${m[2]}`;
     const map: Record<string, string> = {
-      janeiro: "01", fevereiro: "02", marco: "03", "março": "03", abril: "04",
-      maio: "05", junho: "06", julho: "07", agosto: "08", setembro: "09",
-      outubro: "10", novembro: "11", dezembro: "12",
+      janeiro: "01",
+      fevereiro: "02",
+      marco: "03",
+      março: "03",
+      abril: "04",
+      maio: "05",
+      junho: "06",
+      julho: "07",
+      agosto: "08",
+      setembro: "09",
+      outubro: "10",
+      novembro: "11",
+      dezembro: "12",
     };
     const lower = refMonth.toLowerCase();
     for (const [name, num] of Object.entries(map)) {
@@ -199,7 +236,8 @@ function extractJSON(raw: string): unknown {
     const isArray = arrStart !== -1 && (objStart === -1 || arrStart < objStart);
     const start = isArray ? arrStart : objStart;
     const end = isArray ? cleaned.lastIndexOf("]") : cleaned.lastIndexOf("}");
-    if (start === -1 || end <= start) throw new Error("Resposta da IA sem JSON válido");
+    if (start === -1 || end <= start)
+      throw new Error("Resposta da IA sem JSON válido");
     cleaned = cleaned.slice(start, end + 1);
   }
   // Strip trailing commas before } or ]
@@ -208,9 +246,14 @@ function extractJSON(raw: string): unknown {
     return JSON.parse(cleaned);
   } catch {
     // Try to truncate to last complete object
-    const lastBrace = Math.max(cleaned.lastIndexOf("}"), cleaned.lastIndexOf("]"));
+    const lastBrace = Math.max(
+      cleaned.lastIndexOf("}"),
+      cleaned.lastIndexOf("]"),
+    );
     if (lastBrace > 0) {
-      const trimmed = cleaned.slice(0, lastBrace + 1).replace(/,(\s*[}\]])/g, "$1");
+      const trimmed = cleaned
+        .slice(0, lastBrace + 1)
+        .replace(/,(\s*[}\]])/g, "$1");
       return JSON.parse(trimmed);
     }
     throw new Error("JSON inválido na resposta da IA");
@@ -218,15 +261,20 @@ function extractJSON(raw: string): unknown {
 }
 
 export const analyzeStatement = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
   .inputValidator((input: unknown) => InputSchema.parse(input))
   .handler(async ({ data }) => {
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) throw new Error("LOVABLE_API_KEY ausente no servidor");
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!apiKey)
+      throw new Error(
+        "Leitura de PDF precisa da IA: configure ANTHROPIC_API_KEY no servidor.",
+      );
+    const model = createAnthropic({ apiKey })(
+      process.env.ANTHROPIC_MODEL || "claude-haiku-5-5",
+    );
 
-    const gateway = createLovableAiGatewayProvider(key);
-    const model = gateway("google/gemini-2.5-flash");
-
-    const isPdf = data.mime.includes("pdf") || data.filename.toLowerCase().endsWith(".pdf");
+    const isPdf =
+      data.mime.includes("pdf") || data.filename.toLowerCase().endsWith(".pdf");
     const isText = !isPdf;
 
     const userParts: Array<
@@ -265,6 +313,7 @@ export const analyzeStatement = createServerFn({ method: "POST" })
         model,
         system: SYSTEM,
         messages: [{ role: "user", content: userParts }],
+        maxOutputTokens: 16000,
       });
       let parsed: unknown;
       try {
@@ -281,25 +330,45 @@ export const analyzeStatement = createServerFn({ method: "POST" })
           if (!amount) return null;
           return {
             date: normalizeDate(t.date),
-            cleanName: (t.cleanName?.toString().trim() || t.rawText?.toString().trim() || "Sem descrição"),
-            rawText: (t.rawText?.toString().trim() || t.cleanName?.toString().trim() || ""),
+            cleanName:
+              t.cleanName?.toString().trim() ||
+              t.rawText?.toString().trim() ||
+              "Sem descrição",
+            rawText:
+              t.rawText?.toString().trim() ||
+              t.cleanName?.toString().trim() ||
+              "",
             amount,
             category: normalizeCategory(t.category),
-            installmentCurrent: t.installmentCurrent != null ? toNumber(t.installmentCurrent) || null : null,
-            installmentTotal: t.installmentTotal != null ? toNumber(t.installmentTotal) || null : null,
+            installmentCurrent:
+              t.installmentCurrent != null
+                ? toNumber(t.installmentCurrent) || null
+                : null,
+            installmentTotal:
+              t.installmentTotal != null
+                ? toNumber(t.installmentTotal) || null
+                : null,
           };
         })
         .filter((x): x is NonNullable<typeof x> => x !== null);
 
-      const sourceId = detectSourceId(root.issuer, root.cardHint, data.filename);
-      const referenceMonth = inferReferenceMonth(root.referenceMonth, txs.map((t) => t.date));
-      const invoiceTotal = toNumber(root.invoiceTotal) || txs.reduce((s, t) => s + t.amount, 0);
+      const sourceId = detectSourceId(
+        root.issuer,
+        root.cardHint,
+        data.filename,
+      );
+      const referenceMonth = inferReferenceMonth(
+        root.referenceMonth,
+        txs.map((t) => t.date),
+      );
+      const invoiceTotal =
+        toNumber(root.invoiceTotal) || txs.reduce((s, t) => s + t.amount, 0);
       const dueDate = root.dueDate ? normalizeDate(root.dueDate) : undefined;
       const billingCycle = root.billingCycle?.toString().trim() || undefined;
 
       return {
         transactions: txs,
-        issuer: (root.issuer?.toString().trim() || "Desconhecido"),
+        issuer: root.issuer?.toString().trim() || "Desconhecido",
         sourceId,
         referenceMonth,
         invoiceTotal,
@@ -309,10 +378,14 @@ export const analyzeStatement = createServerFn({ method: "POST" })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes("429")) {
-        throw new Error("Limite de requisições atingido. Tente novamente em alguns segundos.");
+        throw new Error(
+          "Limite de requisições atingido. Tente novamente em alguns segundos.",
+        );
       }
       if (msg.includes("402")) {
-        throw new Error("Créditos de IA esgotados. Adicione créditos no workspace.");
+        throw new Error(
+          "Créditos de IA esgotados. Adicione créditos no workspace.",
+        );
       }
       throw new Error(`Falha ao analisar arquivo: ${msg}`);
     }

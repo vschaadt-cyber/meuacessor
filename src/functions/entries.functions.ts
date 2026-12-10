@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/server/middleware";
 
 const EntryInput = z.object({
   account_id: z.string().uuid(),
@@ -14,14 +14,17 @@ const EntryInput = z.object({
 
 /** Lançamento manual: entra já classificado, nunca projetado. */
 export const createManualEntry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((i: unknown) => EntryInput.parse(i))
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
-    const amount = data.flow === "expense" ? -Math.abs(data.amount) : Math.abs(data.amount);
-    const { data: row, error } = await supabase
-      .from("fin_entries")
-      .insert({
+    const { sql, userId } = context;
+    const [acc] =
+      await sql`SELECT id FROM fin_accounts WHERE id = ${data.account_id} AND user_id = ${userId}`;
+    if (!acc) throw new Error("Conta não encontrada");
+    const amount =
+      data.flow === "expense" ? -Math.abs(data.amount) : Math.abs(data.amount);
+    const [row] = await sql`
+      INSERT INTO fin_entries ${sql({
         user_id: userId,
         account_id: data.account_id,
         date: data.date,
@@ -35,27 +38,21 @@ export const createManualEntry = createServerFn({ method: "POST" })
         origin: "manual",
         reference_month: data.date.slice(0, 7),
         manual_fields: ["description", "category", "entity", "flow", "amount"],
-      })
-      .select("id")
-      .single();
-    if (error) throw new Error(error.message);
+      })}
+      RETURNING id`;
     return { id: row.id };
   });
 
 export const deleteManualEntry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
-    const { supabase, userId } = context;
-    const { data: row, error: readErr } = await supabase
-      .from("fin_entries")
-      .select("id,origin")
-      .eq("id", data.id)
-      .eq("user_id", userId)
-      .single();
-    if (readErr) throw new Error(readErr.message);
-    if (row.origin !== "manual") throw new Error("Só lançamentos manuais podem ser excluídos.");
-    const { error } = await supabase.from("fin_entries").delete().eq("id", data.id).eq("user_id", userId);
-    if (error) throw new Error(error.message);
+    const { sql, userId } = context;
+    const [row] =
+      await sql`SELECT id, origin FROM fin_entries WHERE id = ${data.id} AND user_id = ${userId}`;
+    if (!row) throw new Error("Lançamento não encontrado");
+    if (row.origin !== "manual")
+      throw new Error("Só lançamentos manuais podem ser excluídos.");
+    await sql`DELETE FROM fin_entries WHERE id = ${data.id} AND user_id = ${userId}`;
     return { ok: true };
   });

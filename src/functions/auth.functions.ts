@@ -1,10 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-export const getSessionUser = createServerFn({ method: "GET" }).handler(async () => {
-  const { currentUser } = await import("@/server/auth.server");
-  return currentUser();
-});
+export const getSessionUser = createServerFn({ method: "GET" }).handler(
+  async () => {
+    const { currentUser } = await import("@/server/auth.server");
+    return currentUser();
+  },
+);
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
@@ -12,10 +14,13 @@ const loginSchema = z.object({
 });
 
 export const login = createServerFn({ method: "POST" })
-  .inputValidator((input: z.infer<typeof loginSchema>) => loginSchema.parse(input))
+  .inputValidator((input: z.infer<typeof loginSchema>) =>
+    loginSchema.parse(input),
+  )
   .handler(async ({ data }) => {
     const { db } = await import("@/server/db.server");
-    const { verifyPassword, createSession } = await import("@/server/auth.server");
+    const { verifyPassword, createSession } =
+      await import("@/server/auth.server");
     const rows = await db()<{ id: string; password_hash: string }[]>`
       SELECT id, password_hash FROM users WHERE email = ${data.email}`;
     const user = rows[0];

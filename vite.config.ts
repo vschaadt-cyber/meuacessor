@@ -11,7 +11,7 @@ export default defineConfig({
     tsConfigPaths({ projects: ["./tsconfig.json"] }),
     tanstackStart({ server: { entry: "server" } }),
     // Gera um servidor Node comum em .output/server/index.mjs (roda na VPS).
-    nitro({ config: { preset: "node-server" } }),
+    nitro({ preset: "node-server" }),
     viteReact(),
     tailwindcss(),
   ],

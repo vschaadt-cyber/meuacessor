@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth } from "@/server/middleware";
 
 export interface MonthBill {
   kind: "fatura" | "recorrente";
@@ -32,62 +32,124 @@ export interface RecurringRow {
 
 const MONTH = z.string().regex(/^\d{4}-\d{2}$/);
 
+/**
+ * Contas do mês: faturas de cartão que vencem no mês + recorrentes ativos.
+ * Um recorrente conta como pago se foi marcado à mão ou se existe uma saída
+ * no mês cuja descrição contém o `match_key` dele.
+ */
 export const getMonthBills = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((i: unknown) => z.object({ month: MONTH }).parse(i))
   .handler(async ({ context, data }): Promise<MonthBill[]> => {
-    const { data: rows, error } = await context.supabase.rpc("fin_month_bills", { p_month: data.month });
-    if (error) throw new Error(error.message);
-    return (rows ?? []) as never;
+    const { sql, userId } = context;
+    const start = `${data.month}-01`;
+    const [y, m] = data.month.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const end = `${data.month}-${String(lastDay).padStart(2, "0")}`;
+
+    const bills = await sql`
+      SELECT b.id, b.due_date, b.total, b.paid, b.paid_at, a.name AS account, a.default_entity
+      FROM fin_bills b JOIN fin_accounts a ON a.id = b.account_id
+      WHERE b.user_id = ${userId} AND b.superseded = false
+        AND b.due_date BETWEEN ${start} AND ${end}
+      ORDER BY b.due_date`;
+
+    const recurring = await sql`
+      SELECT r.*, p.paid AS p_paid, p.paid_at AS p_paid_at, p.amount AS p_amount, p.entry_id AS p_entry_id,
+        (SELECT e.id FROM fin_entries e
+          WHERE e.user_id = r.user_id AND e.superseded = false AND e.amount < 0
+            AND e.date BETWEEN ${start} AND ${end}
+            AND r.match_key IS NOT NULL AND r.match_key <> ''
+            AND (e.description ILIKE '%' || r.match_key || '%' OR e.description_raw ILIKE '%' || r.match_key || '%')
+          ORDER BY e.date LIMIT 1) AS auto_entry_id
+      FROM fin_recurring r
+      LEFT JOIN fin_recurring_payments p ON p.recurring_id = r.id AND p.month = ${data.month}
+      WHERE r.user_id = ${userId} AND r.active
+        AND r.starts_on <= ${end} AND (r.ends_on IS NULL OR r.ends_on >= ${start})
+      ORDER BY r.due_day`;
+
+    const out: MonthBill[] = bills.map((b) => ({
+      kind: "fatura",
+      ref_id: b.id,
+      description: `Fatura ${b.account}`,
+      account: b.account,
+      entity: b.default_entity,
+      due_date: b.due_date,
+      amount: Math.abs(Number(b.total)),
+      paid: b.paid,
+      paid_at: b.paid_at,
+      matched_entry_id: null,
+    }));
+
+    for (const r of recurring) {
+      const day = Math.min(r.due_day as number, lastDay);
+      const matched =
+        (r.p_entry_id as string | null) ?? (r.auto_entry_id as string | null);
+      out.push({
+        kind: "recorrente",
+        ref_id: r.id,
+        description: r.description,
+        account: null,
+        entity: r.entity,
+        due_date: `${data.month}-${String(day).padStart(2, "0")}`,
+        amount: Number(r.p_amount ?? r.amount),
+        paid: r.p_paid ?? !!matched,
+        paid_at: r.p_paid_at ?? null,
+        matched_entry_id: matched,
+      });
+    }
+    return out.sort((a, b) =>
+      (a.due_date ?? "").localeCompare(b.due_date ?? ""),
+    );
   });
 
 export const setBillPaid = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((i: unknown) => z.object({ id: z.string().uuid(), paid: z.boolean() }).parse(i))
+  .middleware([requireAuth])
+  .inputValidator((i: unknown) =>
+    z.object({ id: z.string().uuid(), paid: z.boolean() }).parse(i),
+  )
   .handler(async ({ context, data }) => {
-    const { error } = await context.supabase
-      .from("fin_bills")
-      .update({ paid: data.paid, paid_at: data.paid ? new Date().toISOString() : null })
-      .eq("id", data.id)
-      .eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
+    const { sql, userId } = context;
+    const paidAt = data.paid ? new Date().toISOString().slice(0, 10) : null;
+    await sql`UPDATE fin_bills SET paid = ${data.paid}, paid_at = ${paidAt} WHERE id = ${data.id} AND user_id = ${userId}`;
     return { ok: true };
   });
 
 export const setRecurringPaid = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((i: unknown) =>
-    z.object({ recurring_id: z.string().uuid(), month: MONTH, paid: z.boolean(), amount: z.number().nullable().optional() }).parse(i),
+    z
+      .object({
+        recurring_id: z.string().uuid(),
+        month: MONTH,
+        paid: z.boolean(),
+        amount: z.number().nullable().optional(),
+      })
+      .parse(i),
   )
   .handler(async ({ context, data }) => {
-    const { error } = await context.supabase
-      .from("fin_recurring_payments")
-      .upsert(
-        {
-          user_id: context.userId,
-          recurring_id: data.recurring_id,
-          month: data.month,
-          paid: data.paid,
-          paid_at: data.paid ? new Date().toISOString() : null,
-          amount: data.amount ?? null,
-        },
-        { onConflict: "recurring_id,month" },
-      );
-    if (error) throw new Error(error.message);
+    const { sql, userId } = context;
+    const [own] =
+      await sql`SELECT id FROM fin_recurring WHERE id = ${data.recurring_id} AND user_id = ${userId}`;
+    if (!own) throw new Error("Recorrente não encontrado");
+    const paidAt = data.paid ? new Date().toISOString().slice(0, 10) : null;
+    await sql`
+      INSERT INTO fin_recurring_payments (user_id, recurring_id, month, paid, paid_at, amount)
+      VALUES (${userId}, ${data.recurring_id}, ${data.month}, ${data.paid}, ${paidAt}, ${data.amount ?? null})
+      ON CONFLICT (recurring_id, month)
+      DO UPDATE SET paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at, amount = EXCLUDED.amount`;
     return { ok: true };
   });
 
 export const listRecurring = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }): Promise<RecurringRow[]> => {
-    const { data, error } = await context.supabase
-      .from("fin_recurring")
-      .select("id,description,amount,due_day,category,entity,payment_method,match_key,starts_on,ends_on,active,notes")
-      .eq("user_id", context.userId)
-      .order("active", { ascending: false })
-      .order("due_day");
-    if (error) throw new Error(error.message);
-    return (data ?? []) as never;
+    const { sql, userId } = context;
+    const rows = await sql`
+      SELECT id, description, amount, due_day, category, entity, payment_method, match_key, starts_on, ends_on, active, notes
+      FROM fin_recurring WHERE user_id = ${userId}
+      ORDER BY active DESC, due_day`;
+    return [...rows] as never;
   });
 
 const RecurringInput = z.object({
@@ -100,33 +162,33 @@ const RecurringInput = z.object({
   payment_method: z.enum(["pix", "boleto", "dinheiro", "debito", "cartao"]),
   match_key: z.string().max(120).nullable(),
   starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  ends_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  ends_on: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
   active: z.boolean(),
   notes: z.string().max(500).nullable(),
 });
 
 export const saveRecurring = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((i: unknown) => RecurringInput.parse(i))
   .handler(async ({ context, data }) => {
     const { id, ...row } = data;
-    const { supabase, userId } = context;
-    const { error } = id
-      ? await supabase.from("fin_recurring").update(row).eq("id", id).eq("user_id", userId)
-      : await supabase.from("fin_recurring").insert({ ...row, user_id: userId });
-    if (error) throw new Error(error.message);
+    const { sql, userId } = context;
+    if (id) {
+      await sql`UPDATE fin_recurring SET ${sql(row)} WHERE id = ${id} AND user_id = ${userId}`;
+    } else {
+      await sql`INSERT INTO fin_recurring ${sql({ ...row, user_id: userId })}`;
+    }
     return { ok: true };
   });
 
 export const deleteRecurring = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .inputValidator((i: unknown) => z.object({ id: z.string().uuid() }).parse(i))
   .handler(async ({ context, data }) => {
-    const { error } = await context.supabase
-      .from("fin_recurring")
-      .delete()
-      .eq("id", data.id)
-      .eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
+    const { sql, userId } = context;
+    await sql`DELETE FROM fin_recurring WHERE id = ${data.id} AND user_id = ${userId}`;
     return { ok: true };
   });

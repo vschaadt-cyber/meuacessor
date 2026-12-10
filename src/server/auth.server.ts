@@ -1,0 +1,64 @@
+import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash } from "node:crypto";
+import { promisify } from "node:util";
+import { getCookie, setCookie, deleteCookie } from "@tanstack/react-start/server";
+import { db } from "./db.server";
+
+const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
+
+export const SESSION_COOKIE = "acessor_session";
+const SESSION_DAYS = 30;
+
+// ---- Senhas (scrypt, formato "scrypt$salt$hash" em base64) ----
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16);
+  const hash = await scrypt(password, salt, 64);
+  return `scrypt$${salt.toString("base64")}$${hash.toString("base64")}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [algo, saltB64, hashB64] = stored.split("$");
+  if (algo !== "scrypt" || !saltB64 || !hashB64) return false;
+  const expected = Buffer.from(hashB64, "base64");
+  const actual = await scrypt(password, Buffer.from(saltB64, "base64"), expected.length);
+  return timingSafeEqual(expected, actual);
+}
+
+// ---- Sessões (token aleatório no cookie; hash dele no banco) ----
+
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+export async function createSession(userId: string): Promise<void> {
+  const token = randomBytes(32).toString("base64url");
+  const expires = new Date(Date.now() + SESSION_DAYS * 86400_000);
+  await db()`INSERT INTO sessions (id, user_id, expires_at) VALUES (${sha256(token)}, ${userId}, ${expires})`;
+  setCookie(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires,
+  });
+}
+
+export interface SessionUser {
+  id: string;
+  email: string;
+  name: string | null;
+}
+
+export async function currentUser(): Promise<SessionUser | null> {
+  const token = getCookie(SESSION_COOKIE);
+  if (!token) return null;
+  const rows = await db()<SessionUser[]>`
+    SELECT u.id, u.email, u.name
+    FROM sessions s JOIN users u ON u.id = s.user_id
+    WHERE s.id = ${sha256(token)} AND s.expires_at > now()`;
+  return rows[0] ?? null;
+}
+
+export async function destroySession(): Promise<void> {
+  const token = getCookie(SESSION_COOKIE);
+  if (token) await db()`DELETE FROM sessions WHERE id = ${sha256(token)}`;
+  deleteCookie(SESSION_COOKIE, { path: "/" });
+}

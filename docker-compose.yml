@@ -1,5 +1,6 @@
-# Sobe tudo na VPS: banco, app e proxy com HTTPS automático.
-# Uso: preencha o .env (veja .env.example) e rode `docker compose up -d --build`.
+# Sobe na VPS: banco, app e backup diário.
+# O HTTPS fica com o Traefik que já roda na VPS (labels abaixo).
+# Uso: preencha o .env (veja .env.example) e rode `docker compose up -d`.
 services:
   db:
     image: postgres:17
@@ -16,6 +17,7 @@ services:
       retries: 10
 
   app:
+    image: ghcr.io/vschaadt-cyber/meuacessor:latest
     build: .
     restart: unless-stopped
     depends_on:
@@ -24,20 +26,12 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgres://acessor:${POSTGRES_PASSWORD}@db:5432/acessor
-
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      APP_DOMAIN: ${APP_DOMAIN:?defina APP_DOMAIN no .env}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-    depends_on:
-      - app
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.acessor.rule=Host(`${APP_DOMAIN:?defina APP_DOMAIN no .env}`)
+      - traefik.http.routers.acessor.entrypoints=websecure
+      - traefik.http.routers.acessor.tls.certresolver=letsencrypt
+      - traefik.http.services.acessor.loadbalancer.server.port=3000
 
   # Backup diário do banco (guarda os últimos 14 dias em ./backups).
   backup:
@@ -57,4 +51,3 @@ services:
 
 volumes:
   pgdata:
-  caddy_data:

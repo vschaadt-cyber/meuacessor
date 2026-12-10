@@ -10,7 +10,7 @@ chegam pela [Pluggy](https://pluggy.ai) (Open Finance) ou por importação de fa
 - **Banco:** PostgreSQL puro, com migrações em SQL (`db/migrations`) e consultas escritas à mão (biblioteca `postgres`)
 - **Login:** email e senha próprios (scrypt), sessão em cookie httpOnly
 - **IA (opcional):** Claude, da Anthropic, para classificar lançamentos e ler PDFs. Sem chave, o app funciona só com regras e histórico.
-- **Publicação:** Docker Compose na VPS (Postgres + app + Caddy com HTTPS + backup diário)
+- **Publicação:** Docker Compose na VPS (Postgres + app + backup diário), com HTTPS pelo Traefik que já roda lá
 
 ## Organização
 
@@ -42,7 +42,7 @@ bun run test                  # testes das regras de negócio
 ```bash
 git clone https://github.com/vschaadt-cyber/meuacessor && cd meuacessor
 cp .env.example .env          # preencha APP_DOMAIN, POSTGRES_PASSWORD, Pluggy...
-docker compose up -d --build  # sobe banco, app (já migra) e HTTPS
+docker compose up -d --build  # sobe banco e app (já migra); o Traefik cuida do HTTPS
 docker compose exec app node scripts/create-user.mjs voce@email.com "Seu nome"
 ```
 

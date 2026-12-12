@@ -22,6 +22,8 @@ import { Route as AuthenticatedReceitasRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedRecorrentesRouteImport } from './routes/_authenticated/recorrentes'
 import { Route as AuthenticatedRegrasRouteImport } from './routes/_authenticated/regras'
 import { Route as AuthenticatedSaldosRouteImport } from './routes/_authenticated/saldos'
+import { Route as AuthGoogleIndexRouteImport } from './routes/auth/google/index'
+import { Route as AuthGoogleCallbackRouteImport } from './routes/auth/google/callback'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -88,6 +90,16 @@ const AuthenticatedSaldosRoute = AuthenticatedSaldosRouteImport.update({
   path: '/saldos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthGoogleIndexRoute = AuthGoogleIndexRouteImport.update({
+  id: '/auth/google/',
+  path: '/auth/google/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthGoogleCallbackRoute = AuthGoogleCallbackRouteImport.update({
+  id: '/auth/google/callback',
+  path: '/auth/google/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -102,6 +114,8 @@ export interface FileRoutesByFullPath {
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/regras': typeof AuthenticatedRegrasRoute
   '/saldos': typeof AuthenticatedSaldosRoute
+  '/auth/google/callback': typeof AuthGoogleCallbackRoute
+  '/auth/google/': typeof AuthGoogleIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -116,6 +130,8 @@ export interface FileRoutesByTo {
   '/regras': typeof AuthenticatedRegrasRoute
   '/saldos': typeof AuthenticatedSaldosRoute
   '/': typeof AuthenticatedIndexRoute
+  '/auth/google/callback': typeof AuthGoogleCallbackRoute
+  '/auth/google': typeof AuthGoogleIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -132,6 +148,8 @@ export interface FileRoutesById {
   '/_authenticated/regras': typeof AuthenticatedRegrasRoute
   '/_authenticated/saldos': typeof AuthenticatedSaldosRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/auth/google/callback': typeof AuthGoogleCallbackRoute
+  '/auth/google/': typeof AuthGoogleIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -148,6 +166,8 @@ export interface FileRouteTypes {
     | '/recorrentes'
     | '/regras'
     | '/saldos'
+    | '/auth/google/callback'
+    | '/auth/google/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -162,6 +182,8 @@ export interface FileRouteTypes {
     | '/regras'
     | '/saldos'
     | '/'
+    | '/auth/google/callback'
+    | '/auth/google'
   id:
     | '__root__'
     | '/_authenticated'
@@ -177,11 +199,15 @@ export interface FileRouteTypes {
     | '/_authenticated/regras'
     | '/_authenticated/saldos'
     | '/_authenticated/'
+    | '/auth/google/callback'
+    | '/auth/google/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
+  AuthGoogleCallbackRoute: typeof AuthGoogleCallbackRoute
+  AuthGoogleIndexRoute: typeof AuthGoogleIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -277,6 +303,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSaldosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/auth/google/': {
+      id: '/auth/google/'
+      path: '/auth/google'
+      fullPath: '/auth/google/'
+      preLoaderRoute: typeof AuthGoogleIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/google/callback': {
+      id: '/auth/google/callback'
+      path: '/auth/google/callback'
+      fullPath: '/auth/google/callback'
+      preLoaderRoute: typeof AuthGoogleCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -314,6 +354,8 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
+  AuthGoogleCallbackRoute: AuthGoogleCallbackRoute,
+  AuthGoogleIndexRoute: AuthGoogleIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

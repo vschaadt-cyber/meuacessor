@@ -8,6 +8,12 @@ export const getSessionUser = createServerFn({ method: "GET" }).handler(
   },
 );
 
+/** Quais formas de login estão ligadas (para a tela de login). */
+export const getAuthOptions = createServerFn({ method: "GET" }).handler(async () => {
+  const { googleEnabled } = await import("@/server/google.server");
+  return { google: googleEnabled() };
+});
+
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),

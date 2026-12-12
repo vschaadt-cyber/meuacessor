@@ -48,10 +48,22 @@ export async function verifyPassword(
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-export async function createSession(userId: string): Promise<void> {
+/** Cria a sessão no banco e devolve o token (para quem monta o cookie à mão). */
+export async function newSession(userId: string): Promise<{ token: string; expires: Date }> {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DAYS * 86400_000);
   await db()`INSERT INTO sessions (id, user_id, expires_at) VALUES (${sha256(token)}, ${userId}, ${expires})`;
+  return { token, expires };
+}
+
+/** Cabeçalho Set-Cookie da sessão, para respostas montadas à mão (ex.: login com Google). */
+export function sessionCookieHeader(token: string, expires: Date): string {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Expires=${expires.toUTCString()}${secure}`;
+}
+
+export async function createSession(userId: string): Promise<void> {
+  const { token, expires } = await newSession(userId);
   setCookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",

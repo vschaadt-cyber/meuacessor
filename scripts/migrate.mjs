@@ -2,7 +2,11 @@
 // Uso: DATABASE_URL=... node scripts/migrate.mjs
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { randomBytes, scrypt as scryptCb } from "node:crypto";
+import { promisify } from "node:util";
 import postgres from "postgres";
+
+const scrypt = promisify(scryptCb);
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -28,6 +32,19 @@ try {
     count++;
   }
   console.log(count ? `${count} migração(ões) aplicada(s).` : "Banco já está atualizado.");
+
+  // Primeiro usuário: criado só se o banco ainda não tem nenhum.
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (email && password) {
+    const [{ n }] = await sql`SELECT count(*)::int AS n FROM users`;
+    if (n === 0) {
+      const salt = randomBytes(16);
+      const hash = await scrypt(password, salt, 64);
+      await sql`INSERT INTO users (email, password_hash) VALUES (${email}, ${`scrypt$${salt.toString("base64")}$${hash.toString("base64")}`})`;
+      console.log(`✓ Primeiro usuário criado: ${email}`);
+    }
+  }
 } catch (err) {
   console.error("Falha na migração:", err.message);
   process.exitCode = 1;

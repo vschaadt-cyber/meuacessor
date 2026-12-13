@@ -1,26 +1,14 @@
-import { Outlet, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { Settings } from "lucide-react";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { AppSidebar } from "@/components/dashboard/AppSidebar";
-
-const TITLES: Record<string, { title: string; subtitle: string }> = {
-  "/": { title: "Dashboard", subtitle: "Como está sua vida financeira hoje" },
-  "/gastos": { title: "Gastos", subtitle: "No que você mais gastou no mês" },
-  "/extrato": { title: "Extrato", subtitle: "Todas as movimentações das contas e cartões" },
-  "/cartoes": { title: "Cartões", subtitle: "Faturas, limites e gastos por cartão" },
-  "/saldos": { title: "Contas & Saldos", subtitle: "Quanto você tem em cada conta" },
-  "/receitas": { title: "Receitas", subtitle: "Tudo o que entrou nas suas contas" },
-  "/contas": { title: "Contas do Mês", subtitle: "Tudo o que vence neste mês" },
-  "/recorrentes": { title: "Recorrentes", subtitle: "Lembretes de contas fixas" },
-  "/categorias": { title: "Categorias", subtitle: "Como seus gastos são organizados" },
-  "/regras": { title: "Regras", subtitle: "Classificação automática dos lançamentos" },
-  "/importar": { title: "Importar", subtitle: "Bancos conectados e faturas em PDF" },
-  "/conta": { title: "Minha conta", subtitle: "Senha e acesso" },
-};
+import { cn } from "@/lib/utils";
+import { SECTIONS, SETTINGS, sectionOf } from "./nav";
 
 export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const meta = TITLES[pathname] ?? TITLES["/"];
+  const { section, page } = sectionOf(pathname);
 
   return (
     <SidebarProvider>
@@ -31,25 +19,81 @@ export function AppShell() {
             <SidebarTrigger
               title="Recolher menu (Ctrl+B)"
               aria-label="Recolher menu"
-              className="-ml-1 h-9 w-9 shrink-0 rounded-lg border border-slate-200/80 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-100 hover:text-slate-900 hover:shadow active:scale-95"
+              className="-ml-1 hidden h-9 w-9 shrink-0 rounded-lg border border-slate-200/80 bg-white text-slate-600 shadow-sm transition-all hover:bg-slate-100 hover:text-slate-900 hover:shadow active:scale-95 md:inline-flex"
             />
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-semibold tracking-tight text-slate-900 sm:text-[15px]">
-                {meta.title}
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-[15px]">
+                {section.pages.length > 1 ? section.title : page.title}
               </h1>
-              <p className="hidden truncate text-[11px] leading-tight text-slate-500 sm:block">{meta.subtitle}</p>
+              <p className="hidden truncate text-[11px] leading-tight text-slate-500 sm:block">{page.subtitle}</p>
             </div>
+            <Link
+              to="/importar"
+              aria-label="Ajustes"
+              className={cn(
+                "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 shadow-sm md:hidden",
+                section.key === SETTINGS.key && "bg-slate-900 text-white",
+              )}
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
           </div>
+          {section.pages.length > 1 && (
+            <nav className="-mx-1 mt-2 flex gap-1 overflow-x-auto pb-0.5" aria-label={section.title}>
+              {section.pages.map((p) => (
+                <Link
+                  key={p.to}
+                  to={p.to}
+                  className={cn(
+                    "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition",
+                    p.to === pathname ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                  )}
+                >
+                  {p.title}
+                </Link>
+              ))}
+            </nav>
+          )}
         </header>
 
-        <main className="mx-auto w-full min-w-0 max-w-[1440px] space-y-4 p-3 sm:space-y-6 sm:p-6">
+        <main className="mx-auto w-full min-w-0 max-w-[1440px] space-y-4 p-3 pb-24 sm:space-y-6 sm:p-6 md:pb-6">
           <Outlet />
-          <footer className="pt-4 pb-2 text-center text-[11px] text-slate-400">
-            Meu Acessor · Gestão financeira multi-entidade
-          </footer>
+          <footer className="pt-4 pb-2 text-center text-[11px] text-slate-400">Meu Acessor</footer>
         </main>
       </SidebarInset>
-      <Toaster position="bottom-right" richColors />
+      <BottomNav current={section.key} />
+      <Toaster position="top-center" richColors />
     </SidebarProvider>
+  );
+}
+
+/** Barra de abas fixa no celular. */
+function BottomNav({ current }: { current: string }) {
+  return (
+    <nav
+      aria-label="Navegação principal"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+    >
+      <ul className="grid grid-cols-5">
+        {SECTIONS.map((s) => {
+          const Icon = s.icon;
+          const active = s.key === current;
+          return (
+            <li key={s.key}>
+              <Link
+                to={s.pages[0].to}
+                className={cn(
+                  "flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium",
+                  active ? "text-slate-900" : "text-slate-400",
+                )}
+              >
+                <Icon className={cn("h-5 w-5", active && "stroke-[2.4]")} />
+                <span className="max-w-full truncate px-0.5">{s.short ?? s.title}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

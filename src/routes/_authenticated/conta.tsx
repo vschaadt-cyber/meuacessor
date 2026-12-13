@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { changePassword } from "@/functions/auth.functions";
+import { changePassword, logout } from "@/functions/auth.functions";
 
 export const Route = createFileRoute("/_authenticated/conta")({
   head: () => ({ meta: [{ title: "Minha conta — Meu Acessor" }] }),
@@ -15,6 +15,8 @@ export const Route = createFileRoute("/_authenticated/conta")({
 function AccountSettingsPage() {
   const { user } = Route.useRouteContext();
   const save = useServerFn(changePassword);
+  const doLogout = useServerFn(logout);
+  const navigate = useNavigate();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -66,6 +68,16 @@ function AccountSettingsPage() {
           {busy ? "Salvando..." : "Trocar senha"}
         </Button>
       </form>
+      <Button
+        variant="outline"
+        className="w-full"
+        onClick={async () => {
+          await doLogout();
+          await navigate({ to: "/login" });
+        }}
+      >
+        Sair deste aparelho
+      </Button>
     </div>
   );
 }

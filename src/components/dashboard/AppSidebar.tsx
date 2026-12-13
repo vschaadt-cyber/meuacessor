@@ -1,19 +1,4 @@
-import {
-  LayoutDashboard,
-  Receipt,
-  Repeat,
-  Upload,
-  CreditCard,
-  Wallet,
-  CalendarCheck,
-  Landmark,
-  TrendingUp,
-  Sparkles,
-  PieChart,
-  LogOut,
-  UserCog,
-  Tags,
-} from "lucide-react";
+import { LogOut, Wallet } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -31,32 +16,13 @@ import {
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { logout } from "@/functions/auth.functions";
-
-const overview = [
-  { to: "/", title: "Dashboard", icon: LayoutDashboard },
-  { to: "/gastos", title: "Gastos", icon: PieChart },
-  { to: "/extrato", title: "Extrato", icon: Receipt },
-  { to: "/cartoes", title: "Cartões", icon: CreditCard },
-  { to: "/saldos", title: "Contas & Saldos", icon: Landmark },
-  { to: "/receitas", title: "Receitas", icon: TrendingUp },
-] as const;
-
-const planning = [
-  { to: "/contas", title: "Contas do Mês", icon: CalendarCheck },
-  { to: "/recorrentes", title: "Recorrentes", icon: Repeat },
-] as const;
-
-const settings = [
-  { to: "/categorias", title: "Categorias", icon: Tags },
-  { to: "/regras", title: "Regras", icon: Sparkles },
-  { to: "/importar", title: "Importar", icon: Upload },
-  { to: "/conta", title: "Minha conta", icon: UserCog },
-] as const;
+import { SECTIONS, SETTINGS, sectionOf } from "./nav";
 
 export function AppSidebar() {
   const { isMobile, setOpenMobile, state } = useSidebar();
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const current = sectionOf(pathname).section.key;
   const navigate = useNavigate();
   const doLogout = useServerFn(logout);
   const close = () => {
@@ -80,33 +46,42 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="px-1 py-2">
-        {(
-          [
-            ["Visão", overview],
-            ["Planejamento", planning],
-            ["Configurações", settings],
-          ] as const
-        ).map(([label, items]) => (
-          <SidebarGroup key={label}>
-            <SidebarGroupLabel className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/45">
-              {label}
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu className="gap-1">
-                {items.map((it) => (
-                  <NavItem
-                    key={it.to}
-                    isActive={pathname === it.to}
-                    icon={it.icon}
-                    label={it.title}
-                    to={it.to}
-                    onClose={close}
-                  />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-1">
+              {SECTIONS.map((s) => (
+                <NavItem
+                  key={s.key}
+                  isActive={current === s.key}
+                  icon={s.icon}
+                  label={s.title}
+                  to={s.pages[0].to}
+                  onClose={close}
+                />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/45">
+            {SETTINGS.title}
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-1">
+              {SETTINGS.pages.map((p) => (
+                <NavItem
+                  key={p.to}
+                  isActive={pathname === p.to}
+                  icon={SETTINGS.icon}
+                  label={p.title}
+                  to={p.to}
+                  onClose={close}
+                  small
+                />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border/50">
@@ -131,18 +106,19 @@ export function AppSidebar() {
   );
 }
 
-
 type NavItemProps = {
   isActive: boolean;
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   to: string;
   onClose: () => void;
+  small?: boolean;
 };
 
-function NavItem({ isActive, icon: Icon, label, to, onClose }: NavItemProps) {
+function NavItem({ isActive, icon: Icon, label, to, onClose, small }: NavItemProps) {
   const itemClass = [
-    "group/nav relative h-11 rounded-lg font-medium transition-all duration-200 md:h-9",
+    "group/nav relative rounded-lg font-medium transition-all duration-200",
+    small ? "h-8 text-[13px] text-sidebar-foreground/75" : "h-10",
     "data-[active=true]:bg-gradient-to-r data-[active=true]:from-sidebar-primary/25 data-[active=true]:to-sidebar-primary/5",
     "data-[active=true]:text-sidebar-foreground data-[active=true]:shadow-[inset_0_0_0_1px_oklch(from_var(--sidebar-primary)_l_c_h_/_0.25)]",
     "hover:bg-sidebar-accent/60",
@@ -156,7 +132,11 @@ function NavItem({ isActive, icon: Icon, label, to, onClose }: NavItemProps) {
             aria-hidden
             className="pointer-events-none absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-full bg-sidebar-primary opacity-0 transition-opacity duration-200 group-data-[active=true]/nav:opacity-100"
           />
-          <Icon className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover/nav:scale-110" />
+          {small ? (
+            <span className="h-4 w-4 shrink-0" />
+          ) : (
+            <Icon className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover/nav:scale-110" />
+          )}
           <span className="truncate">{label}</span>
         </Link>
       </SidebarMenuButton>

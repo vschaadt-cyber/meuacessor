@@ -22,6 +22,7 @@ import { Route as AuthenticatedImportarRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedReceitasRouteImport } from './routes/_authenticated/receitas'
 import { Route as AuthenticatedRecorrentesRouteImport } from './routes/_authenticated/recorrentes'
 import { Route as AuthenticatedRegrasRouteImport } from './routes/_authenticated/regras'
+import { Route as AuthenticatedResumoRouteImport } from './routes/_authenticated/resumo'
 import { Route as AuthenticatedSaldosRouteImport } from './routes/_authenticated/saldos'
 import { Route as AuthGoogleIndexRouteImport } from './routes/auth/google/index'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth/google/callback'
@@ -91,6 +92,11 @@ const AuthenticatedRegrasRoute = AuthenticatedRegrasRouteImport.update({
   path: '/regras',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedResumoRoute = AuthenticatedResumoRouteImport.update({
+  id: '/resumo',
+  path: '/resumo',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSaldosRoute = AuthenticatedSaldosRouteImport.update({
   id: '/saldos',
   path: '/saldos',
@@ -120,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/receitas': typeof AuthenticatedReceitasRoute
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/regras': typeof AuthenticatedRegrasRoute
+  '/resumo': typeof AuthenticatedResumoRoute
   '/saldos': typeof AuthenticatedSaldosRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
   '/auth/google/': typeof AuthGoogleIndexRoute
@@ -136,6 +143,7 @@ export interface FileRoutesByTo {
   '/receitas': typeof AuthenticatedReceitasRoute
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/regras': typeof AuthenticatedRegrasRoute
+  '/resumo': typeof AuthenticatedResumoRoute
   '/saldos': typeof AuthenticatedSaldosRoute
   '/': typeof AuthenticatedIndexRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/_authenticated/receitas': typeof AuthenticatedReceitasRoute
   '/_authenticated/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/_authenticated/regras': typeof AuthenticatedRegrasRoute
+  '/_authenticated/resumo': typeof AuthenticatedResumoRoute
   '/_authenticated/saldos': typeof AuthenticatedSaldosRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -175,6 +184,7 @@ export interface FileRouteTypes {
     | '/receitas'
     | '/recorrentes'
     | '/regras'
+    | '/resumo'
     | '/saldos'
     | '/auth/google/callback'
     | '/auth/google/'
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/receitas'
     | '/recorrentes'
     | '/regras'
+    | '/resumo'
     | '/saldos'
     | '/'
     | '/auth/google/callback'
@@ -209,6 +220,7 @@ export interface FileRouteTypes {
     | '/_authenticated/receitas'
     | '/_authenticated/recorrentes'
     | '/_authenticated/regras'
+    | '/_authenticated/resumo'
     | '/_authenticated/saldos'
     | '/_authenticated/'
     | '/auth/google/callback'
@@ -315,6 +327,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRegrasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/resumo': {
+      id: '/_authenticated/resumo'
+      path: '/resumo'
+      fullPath: '/resumo'
+      preLoaderRoute: typeof AuthenticatedResumoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/saldos': {
       id: '/_authenticated/saldos'
       path: '/saldos'
@@ -350,6 +369,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReceitasRoute: typeof AuthenticatedReceitasRoute
   AuthenticatedRecorrentesRoute: typeof AuthenticatedRecorrentesRoute
   AuthenticatedRegrasRoute: typeof AuthenticatedRegrasRoute
+  AuthenticatedResumoRoute: typeof AuthenticatedResumoRoute
   AuthenticatedSaldosRoute: typeof AuthenticatedSaldosRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
@@ -365,6 +385,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReceitasRoute: AuthenticatedReceitasRoute,
   AuthenticatedRecorrentesRoute: AuthenticatedRecorrentesRoute,
   AuthenticatedRegrasRoute: AuthenticatedRegrasRoute,
+  AuthenticatedResumoRoute: AuthenticatedResumoRoute,
   AuthenticatedSaldosRoute: AuthenticatedSaldosRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }

@@ -83,3 +83,13 @@ describe("categorias em português (Pierre)", () => {
     expect(r.flow).toBe("card_payment");
   });
 });
+
+describe("depósitos", () => {
+  it("cheque e dinheiro contam como receita, liberação de bloqueio não", () => {
+    const sameTit = { category: "Transferência mesma titularidade" };
+    expect(normalizeFlowAndCategory("bank", 7000, "DEP CHEQUE COOP/AG", sameTit).flow).toBe("income");
+    expect(normalizeFlowAndCategory("bank", 3800, "DEP.CHEQUE BLOQ.1D", sameTit).flow).toBe("income");
+    expect(normalizeFlowAndCategory("bank", 468, "DEP.DINHEIRO - NOME: FULANO", sameTit).flow).toBe("income");
+    expect(normalizeFlowAndCategory("bank", 3800, "LIBERAÇÃO DE DEPÓSITO BLOQUEADO", sameTit).flow).toBe("transfer");
+  });
+});

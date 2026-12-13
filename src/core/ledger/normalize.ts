@@ -157,6 +157,13 @@ export function normalizeFlowAndCategory(
     return done(amount >= 0 ? "income" : "expense", amount, "ajustes");
   }
 
+  // Depósitos em cheque ou dinheiro são receita, mesmo quando o banco marca como
+  // "mesma titularidade" (Sicoob). A liberação de depósito bloqueado repete um
+  // depósito já contado e continua como transferência logo abaixo.
+  if (amount > 0 && /^DEP\.?\s*(CHEQUE|DINHEIRO)/.test(text)) {
+    return done("income", amount, null);
+  }
+
   // Transferências entre contas do próprio titular / saques / desbloqueios
   if (
     /MESMA TIT/.test(text) ||

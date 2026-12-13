@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedCartoesRouteImport } from './routes/_authenticated/cartoes'
 import { Route as AuthenticatedCategoriasRouteImport } from './routes/_authenticated/categorias'
+import { Route as AuthenticatedContaRouteImport } from './routes/_authenticated/conta'
 import { Route as AuthenticatedContasRouteImport } from './routes/_authenticated/contas'
 import { Route as AuthenticatedExtratoRouteImport } from './routes/_authenticated/extrato'
 import { Route as AuthenticatedGastosRouteImport } from './routes/_authenticated/gastos'
@@ -47,6 +48,11 @@ const AuthenticatedCartoesRoute = AuthenticatedCartoesRouteImport.update({
 const AuthenticatedCategoriasRoute = AuthenticatedCategoriasRouteImport.update({
   id: '/categorias',
   path: '/categorias',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedContaRoute = AuthenticatedContaRouteImport.update({
+  id: '/conta',
+  path: '/conta',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedContasRoute = AuthenticatedContasRouteImport.update({
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/cartoes': typeof AuthenticatedCartoesRoute
   '/categorias': typeof AuthenticatedCategoriasRoute
+  '/conta': typeof AuthenticatedContaRoute
   '/contas': typeof AuthenticatedContasRoute
   '/extrato': typeof AuthenticatedExtratoRoute
   '/gastos': typeof AuthenticatedGastosRoute
@@ -121,6 +128,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/cartoes': typeof AuthenticatedCartoesRoute
   '/categorias': typeof AuthenticatedCategoriasRoute
+  '/conta': typeof AuthenticatedContaRoute
   '/contas': typeof AuthenticatedContasRoute
   '/extrato': typeof AuthenticatedExtratoRoute
   '/gastos': typeof AuthenticatedGastosRoute
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_authenticated/cartoes': typeof AuthenticatedCartoesRoute
   '/_authenticated/categorias': typeof AuthenticatedCategoriasRoute
+  '/_authenticated/conta': typeof AuthenticatedContaRoute
   '/_authenticated/contas': typeof AuthenticatedContasRoute
   '/_authenticated/extrato': typeof AuthenticatedExtratoRoute
   '/_authenticated/gastos': typeof AuthenticatedGastosRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/cartoes'
     | '/categorias'
+    | '/conta'
     | '/contas'
     | '/extrato'
     | '/gastos'
@@ -173,6 +183,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/cartoes'
     | '/categorias'
+    | '/conta'
     | '/contas'
     | '/extrato'
     | '/gastos'
@@ -190,6 +201,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/_authenticated/cartoes'
     | '/_authenticated/categorias'
+    | '/_authenticated/conta'
     | '/_authenticated/contas'
     | '/_authenticated/extrato'
     | '/_authenticated/gastos'
@@ -245,6 +257,13 @@ declare module '@tanstack/react-router' {
       path: '/categorias'
       fullPath: '/categorias'
       preLoaderRoute: typeof AuthenticatedCategoriasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/conta': {
+      id: '/_authenticated/conta'
+      path: '/conta'
+      fullPath: '/conta'
+      preLoaderRoute: typeof AuthenticatedContaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/contas': {
@@ -323,6 +342,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedCartoesRoute: typeof AuthenticatedCartoesRoute
   AuthenticatedCategoriasRoute: typeof AuthenticatedCategoriasRoute
+  AuthenticatedContaRoute: typeof AuthenticatedContaRoute
   AuthenticatedContasRoute: typeof AuthenticatedContasRoute
   AuthenticatedExtratoRoute: typeof AuthenticatedExtratoRoute
   AuthenticatedGastosRoute: typeof AuthenticatedGastosRoute
@@ -337,6 +357,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCartoesRoute: AuthenticatedCartoesRoute,
   AuthenticatedCategoriasRoute: AuthenticatedCategoriasRoute,
+  AuthenticatedContaRoute: AuthenticatedContaRoute,
   AuthenticatedContasRoute: AuthenticatedContasRoute,
   AuthenticatedExtratoRoute: AuthenticatedExtratoRoute,
   AuthenticatedGastosRoute: AuthenticatedGastosRoute,

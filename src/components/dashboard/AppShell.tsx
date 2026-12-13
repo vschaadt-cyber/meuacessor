@@ -15,6 +15,7 @@ const TITLES: Record<string, { title: string; subtitle: string }> = {
   "/categorias": { title: "Categorias", subtitle: "Como seus gastos são organizados" },
   "/regras": { title: "Regras", subtitle: "Classificação automática dos lançamentos" },
   "/importar": { title: "Importar", subtitle: "Bancos conectados e faturas em PDF" },
+  "/conta": { title: "Minha conta", subtitle: "Senha e acesso" },
 };
 
 export function AppShell() {

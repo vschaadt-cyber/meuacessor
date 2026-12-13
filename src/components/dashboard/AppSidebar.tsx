@@ -11,6 +11,7 @@ import {
   Sparkles,
   PieChart,
   LogOut,
+  UserCog,
   Tags,
 } from "lucide-react";
 import {
@@ -49,6 +50,7 @@ const settings = [
   { to: "/categorias", title: "Categorias", icon: Tags },
   { to: "/regras", title: "Regras", icon: Sparkles },
   { to: "/importar", title: "Importar", icon: Upload },
+  { to: "/conta", title: "Minha conta", icon: UserCog },
 ] as const;
 
 export function AppSidebar() {

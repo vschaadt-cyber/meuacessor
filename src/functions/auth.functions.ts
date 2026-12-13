@@ -43,3 +43,38 @@ export const logout = createServerFn({ method: "POST" }).handler(async () => {
   await destroySession();
   return { ok: true };
 });
+
+const changePasswordSchema = z
+  .object({
+    current: z.string().min(1, "Informe a senha atual"),
+    next: z.string().min(10, "A nova senha precisa ter pelo menos 10 caracteres").max(200),
+  })
+  .refine((d) => d.current !== d.next, { message: "A nova senha precisa ser diferente da atual", path: ["next"] });
+
+/** Troca a senha do usuário logado e encerra as outras sessões. */
+export const changePassword = createServerFn({ method: "POST" })
+  .inputValidator((input: z.infer<typeof changePasswordSchema>) => {
+    const r = changePasswordSchema.safeParse(input);
+    if (!r.success) throw new Error(r.error.issues[0]?.message ?? "Dados inválidos");
+    return r.data;
+  })
+  .handler(async ({ data }) => {
+    const { db } = await import("@/server/db.server");
+    const { currentUser, verifyPassword, hashPassword, destroySession, createSession } = await import(
+      "@/server/auth.server"
+    );
+    const user = await currentUser();
+    if (!user) throw new Error("Faça login novamente.");
+    const sql = db();
+    const [row] = await sql<{ password_hash: string }[]>`SELECT password_hash FROM users WHERE id = ${user.id}`;
+    if (!row || !(await verifyPassword(data.current, row.password_hash))) {
+      return { ok: false as const, error: "Senha atual incorreta." };
+    }
+    const hash = await hashPassword(data.next);
+    await sql`UPDATE users SET password_hash = ${hash} WHERE id = ${user.id}`;
+    // Derruba todas as sessões (outros aparelhos) e abre uma nova aqui.
+    await destroySession();
+    await sql`DELETE FROM sessions WHERE user_id = ${user.id}`;
+    await createSession(user.id);
+    return { ok: true as const };
+  });

@@ -68,3 +68,18 @@ describe("normalizeFlowAndCategory", () => {
     expect(bank("RESGATE RDC AUTOMATICO", 10689.07)).toMatchObject({ flow: "investment", status: "classified" });
   });
 });
+
+describe("categorias em português (Pierre)", () => {
+  it("mapeia categoria de compra no cartão", () => {
+    const r = normalizeFlowAndCategory("card", 50, "Padaria", { category: "Supermercado" });
+    expect(r).toMatchObject({ flow: "expense", amount: -50, category: "mercado" });
+  });
+  it("transferência entre contas do mesmo titular", () => {
+    const r = normalizeFlowAndCategory("bank", -100, "Pix enviado", { category: "Transferência mesma titularidade" });
+    expect(r.flow).toBe("transfer");
+  });
+  it("pagamento de fatura pela categoria", () => {
+    const r = normalizeFlowAndCategory("bank", -800, "Pagamento", { category: "Pagamento de cartão de crédito" });
+    expect(r.flow).toBe("card_payment");
+  });
+});

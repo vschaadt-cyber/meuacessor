@@ -9,7 +9,7 @@ import { useLedger } from "@/hooks/useLedger";
 import { displayAccountName } from "@/core/ledger/cash";
 import { analyzeStatement } from "@/functions/analyze.functions";
 import { importCardBill } from "@/functions/import.functions";
-import { syncPluggy } from "@/functions/pluggy.functions";
+import { syncBank } from "@/functions/bank.functions";
 import { classifyPending } from "@/functions/ai.functions";
 
 type Extracted = {
@@ -43,7 +43,7 @@ export function ImportPage() {
   const { data } = useLedger();
   const analyzeFn = useServerFn(analyzeStatement);
   const importFn = useServerFn(importCardBill);
-  const sync = useServerFn(syncPluggy);
+  const sync = useServerFn(syncBank);
   const classifyPendingFn = useServerFn(classifyPending);
 
   const cards = useMemo(() => data.accounts.filter((a) => a.kind === "card"), [data.accounts]);
@@ -106,7 +106,7 @@ export function ImportPage() {
   const onSync = async () => {
     setSyncing(true);
     try {
-      const counts = await sync();
+      const counts = await sync({ data: { refresh: true } });
       qc.invalidateQueries({ queryKey: ["ledger"] });
       toast.success(`Sincronizado: ${counts.accounts} contas, ${counts.transactions} lançamentos, ${counts.bills} faturas`);
     } catch (e) {

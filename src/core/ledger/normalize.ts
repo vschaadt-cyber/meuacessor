@@ -62,7 +62,38 @@ export const PLUGGY_CATEGORY_MAP: Record<string, string> = {
   donations: "doacoes",
   "tax on financial operations": "tarifas",
   "credit card fees": "tarifas",
+  // Categorias em português (como a Pierre Finance entrega)
+  supermercado: "mercado",
+  "restaurantes, bares e lanchonetes": "restaurantes",
+  "delivery de alimentos": "restaurantes",
+  "postos de gasolina": "combustivel",
+  farmácia: "saude",
+  saúde: "saude",
+  "táxi e transporte privado urbano": "transporte",
+  estacionamentos: "transporte",
+  pedágio: "transporte",
+  vestuário: "cat_compras_roupas",
+  compras: "compras",
+  eletrônicos: "compras",
+  "utensílios para casa": "casa",
+  moradia: "casa",
+  "serviços digitais": "assinaturas",
+  serviços: "servicos",
+  seguros: "servicos",
+  hospedagem: "viagem",
+  viagens: "viagem",
+  bilhetes: "lazer",
+  educação: "educacao",
+  papelaria: "educacao",
+  "pet shops e veterinários": "pets",
+  doações: "doacoes",
+  "tarifas bancárias": "tarifas",
 };
+
+/** Categorias do provedor que indicam transferência entre contas do mesmo titular. */
+const SAME_PERSON_CATEGORIES = ["same person transfer", "transferência mesma titularidade"];
+/** Categorias do provedor que indicam pagamento de fatura de cartão. */
+const CARD_PAYMENT_CATEGORIES = ["credit card payment", "pagamento de cartão de crédito"];
 
 function up(s: string | null | undefined): string {
   return (s ?? "")
@@ -114,7 +145,10 @@ export function normalizeFlowAndCategory(
   if (/BOLETO INTERCREDIS/.test(text) || receiverDoc === NU_PAGAMENTOS_CNPJ) {
     return done("card_payment", amount, null);
   }
-  if (/PAGAMENTO.*(CART|FATURA)|PAGTO.*CART|PAGAMENTO-BOLETO/.test(text)) {
+  if (
+    /PAGAMENTO.*(CART|FATURA)|PAGTO.*CART|PAGAMENTO-BOLETO/.test(text) ||
+    CARD_PAYMENT_CATEGORIES.includes((pluggyCategory ?? "").toLowerCase())
+  ) {
     return done("card_payment", amount, null);
   }
 
@@ -124,14 +158,19 @@ export function normalizeFlowAndCategory(
   }
 
   // Transferências entre contas do próprio titular / saques / desbloqueios
-  if (/MESMA TIT/.test(text) || /^SAQUE/.test(text) || /LIBERACAO DE DEPOSITO BLOQUEADO/.test(text)) {
+  if (
+    /MESMA TIT/.test(text) ||
+    /^SAQUE/.test(text) ||
+    /LIBERACAO DE DEPOSITO BLOQUEADO/.test(text) ||
+    SAME_PERSON_CATEGORIES.includes((pluggyCategory ?? "").toLowerCase())
+  ) {
     return done("transfer", amount, null);
   }
 
   // Nubank: "Transferência enviada" é gasto, "Transferência Recebida" é entrada,
   // salvo quando a própria Pluggy marca como transferência entre contas do titular.
   if (isNubank(accountName) && /^TRANSFERENCIA (ENVIADA|RECEBIDA)/.test(text)) {
-    if ((pluggyCategory ?? "").toLowerCase() === "same person transfer") return done("transfer", amount, null);
+    if (SAME_PERSON_CATEGORIES.includes((pluggyCategory ?? "").toLowerCase())) return done("transfer", amount, null);
     if (/^TRANSFERENCIA ENVIADA/.test(text)) return done("expense", amount, mapPluggyCategory(raw));
     return done("income", amount, null);
   }

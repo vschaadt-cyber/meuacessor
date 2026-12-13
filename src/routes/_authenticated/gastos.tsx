@@ -6,9 +6,9 @@ const description = "Quanto você consumiu no mês por categoria, grupo e estabe
 export const Route = createFileRoute("/_authenticated/gastos")({
   head: () => ({
     meta: [
-      { title: "Gastos — Finança" },
+      { title: "Gastos — Meu Acessor" },
       { name: "description", content: description },
-      { property: "og:title", content: "Gastos — Finança" },
+      { property: "og:title", content: "Gastos — Meu Acessor" },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

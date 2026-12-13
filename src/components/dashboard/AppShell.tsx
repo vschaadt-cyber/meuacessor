@@ -44,7 +44,7 @@ export function AppShell() {
         <main className="mx-auto w-full min-w-0 max-w-[1440px] space-y-4 p-3 sm:space-y-6 sm:p-6">
           <Outlet />
           <footer className="pt-4 pb-2 text-center text-[11px] text-slate-400">
-            Finança · Gestão financeira multi-entidade
+            Meu Acessor · Gestão financeira multi-entidade
           </footer>
         </main>
       </SidebarInset>

@@ -4,12 +4,12 @@ import { LedgerDashboard } from "@/components/ledger/LedgerDashboard";
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — Finança" },
+      { title: "Dashboard — Meu Acessor" },
       {
         name: "description",
         content: "Quanto você tem, quanto entrou, quanto saiu e para onde foi o seu dinheiro no mês.",
       },
-      { property: "og:title", content: "Dashboard — Finança" },
+      { property: "og:title", content: "Dashboard — Meu Acessor" },
       {
         property: "og:description",
         content: "Quanto você tem, quanto entrou, quanto saiu e para onde foi o seu dinheiro no mês.",

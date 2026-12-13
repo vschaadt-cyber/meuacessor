@@ -7,9 +7,9 @@ export const Route = createFileRoute("/_authenticated/extrato")({
   }),
   head: () => ({
     meta: [
-      { title: "Extrato — Finança" },
+      { title: "Extrato — Meu Acessor" },
       { name: "description", content: "Todas as movimentações das contas e cartões, com filtros e classificação rápida." },
-      { property: "og:title", content: "Extrato — Finança" },
+      { property: "og:title", content: "Extrato — Meu Acessor" },
       { property: "og:description", content: "Todas as movimentações das contas e cartões, com filtros e classificação rápida." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

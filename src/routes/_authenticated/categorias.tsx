@@ -6,9 +6,9 @@ const description = "Crie, edite e organize as categorias de gastos e receitas, 
 export const Route = createFileRoute("/_authenticated/categorias")({
   head: () => ({
     meta: [
-      { title: "Categorias — Finança" },
+      { title: "Categorias — Meu Acessor" },
       { name: "description", content: description },
-      { property: "og:title", content: "Categorias — Finança" },
+      { property: "og:title", content: "Categorias — Meu Acessor" },
       { property: "og:description", content: description },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { ConnectorBlock } from "@/components/account/ConnectorBlock";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +35,7 @@ function AccountSettingsPage() {
       setCurrent("");
       setNext("");
       setConfirm("");
-      toast.success("Senha alterada. Os outros aparelhos foram desconectados.");
+      toast.success("Senha alterada. Os outros aparelhos e o Claude foram desconectados.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível trocar a senha.");
     } finally {
@@ -48,6 +49,7 @@ function AccountSettingsPage() {
         <h2 className="text-lg font-semibold text-slate-900">Minha conta</h2>
         <p className="text-sm text-slate-500">Entrando como {user.email}</p>
       </div>
+      <ConnectorBlock />
       <form onSubmit={onSubmit} className="space-y-4 rounded-2xl border bg-white p-6 shadow-sm">
         <h3 className="font-medium text-slate-900">Trocar senha</h3>
         <div className="space-y-2">

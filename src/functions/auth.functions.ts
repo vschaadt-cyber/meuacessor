@@ -25,16 +25,24 @@ export const login = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { db } = await import("@/server/db.server");
-    const { verifyPassword, createSession } =
-      await import("@/server/auth.server");
-    const rows = await db()<{ id: string; password_hash: string }[]>`
-      SELECT id, password_hash FROM users WHERE email = ${data.email}`;
-    const user = rows[0];
-    // Mesma mensagem para email ou senha errados.
-    if (!user || !(await verifyPassword(data.password, user.password_hash))) {
-      return { ok: false as const, error: "Email ou senha incorretos." };
-    }
-    await createSession(user.id);
+    const { createSession } = await import("@/server/auth.server");
+    const { attemptLogin, DEVICE_COOKIE, DEVICE_DAYS } = await import("@/server/login.server");
+    const { getCookie, setCookie, getRequestHeader } = await import("@tanstack/react-start/server");
+    const { clientIpFrom } = await import("@/core/auth/login-guard");
+    const res = await attemptLogin(db(), {
+      ...data,
+      ip: clientIpFrom(getRequestHeader("x-forwarded-for")),
+      deviceToken: getCookie(DEVICE_COOKIE) ?? null,
+    });
+    if (!res.ok) return { ok: false as const, error: res.error };
+    setCookie(DEVICE_COOKIE, res.deviceToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: DEVICE_DAYS * 86400,
+    });
+    await createSession(res.userId);
     return { ok: true as const };
   });
 
@@ -65,6 +73,9 @@ export const changePassword = createServerFn({ method: "POST" })
     );
     const user = await currentUser();
     if (!user) throw new Error("Faça login novamente.");
+    const { loginLimiter, waitMessage } = await import("@/server/login.server");
+    const gate = loginLimiter.take(`change:${user.id}`, 5, 15 * 60_000);
+    if (!gate.ok) return { ok: false as const, error: waitMessage(gate.retryAfter) };
     const sql = db();
     const [row] = await sql<{ password_hash: string }[]>`SELECT password_hash FROM users WHERE id = ${user.id}`;
     if (!row || !(await verifyPassword(data.current, row.password_hash))) {
@@ -75,6 +86,9 @@ export const changePassword = createServerFn({ method: "POST" })
     // Derruba todas as sessões (outros aparelhos) e abre uma nova aqui.
     await destroySession();
     await sql`DELETE FROM sessions WHERE user_id = ${user.id}`;
+    const { revokeAll } = await import("@/server/mcp/oauth.server");
+    await revokeAll(sql, user.id);
+    await sql`DELETE FROM login_devices WHERE user_id = ${user.id}`;
     await createSession(user.id);
     return { ok: true as const };
   });

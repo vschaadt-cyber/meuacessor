@@ -34,6 +34,15 @@ const [user] = await sql`
   VALUES (${email.trim().toLowerCase()}, ${name ?? null}, ${passwordHash})
   ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, name = COALESCE(EXCLUDED.name, users.name)
   RETURNING id, email`;
-await sql`DELETE FROM sessions WHERE user_id = ${user.id}`;
+// Senha redefinida: derruba sessões, aparelhos conhecidos e o acesso do Claude.
+await sql.begin(async (tx) => {
+  await tx`DELETE FROM sessions WHERE user_id = ${user.id}`;
+  await tx`DELETE FROM login_devices WHERE user_id = ${user.id}`;
+  await tx`UPDATE mcp_grants SET revoked_at = now() WHERE user_id = ${user.id} AND revoked_at IS NULL`;
+  await tx`DELETE FROM mcp_tokens WHERE grant_id IN (SELECT id FROM mcp_grants WHERE user_id = ${user.id})`;
+  await tx`DELETE FROM mcp_codes WHERE grant_id IN (SELECT id FROM mcp_grants WHERE user_id = ${user.id})`;
+  await tx`DELETE FROM mcp_auth_requests WHERE user_id = ${user.id}`;
+  await tx`DELETE FROM mcp_registration WHERE user_id = ${user.id}`;
+});
 console.log(`✓ Usuário ${user.email} pronto.`);
 await sql.end();

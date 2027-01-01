@@ -54,6 +54,13 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     ensureScheduler();
     try {
+      // Conector do Claude (MCP + OAuth): endereços de máquina, atendidos antes das telas.
+      const { pathname } = new URL(request.url);
+      if (pathname === "/mcp" || pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/oauth-")) {
+        const { handleMcpHttp } = await import("./server/mcp/http.server");
+        return await handleMcpHttp(request);
+      }
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

@@ -17,6 +17,11 @@ chegam pela [Pierre Finance](https://docs.pierre.finance) (Open Finance) ou por 
 
 Regras em detalhe: `docs/fase1-arquitetura.md`.
 
+## Claude (conector)
+
+O app é também um servidor MCP (`/mcp`) com OAuth, para perguntar ao Claude sobre o dinheiro e
+fazer anotações simples. Nunca paga nada. Como conectar: `docs/fase2-conector.md`.
+
 ## Tecnologia
 
 - **App:** React 19 + TanStack Start (servidor Node), Tailwind e shadcn/ui

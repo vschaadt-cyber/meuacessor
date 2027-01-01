@@ -62,6 +62,14 @@ async function storeNotices(sql: Sql, userId: string, data: BudgetData) {
       AND EXISTS (SELECT 1 FROM pluggy_sync_runs r
         WHERE r.user_id = n.user_id AND r.ok AND r.finished_at > n.created_at)`;
 
+  // Lembretes que chegaram na data viram aviso (fechado nunca reaparece).
+  await sql`
+    INSERT INTO fin_notices (user_id, kind, dedupe_key, title, body, data)
+    SELECT user_id, 'reminder', 'reminder:' || id, title, detail,
+           jsonb_build_object('date', remind_on)
+    FROM fin_reminders WHERE user_id = ${userId} AND remind_on <= ${data.today}
+    ON CONFLICT (user_id, dedupe_key) DO NOTHING`;
+
   const existing = await sql<NoticeState[]>`
     SELECT dedupe_key, kind, dismissed_at IS NOT NULL AS dismissed, resolved_at IS NOT NULL AS resolved
     FROM fin_notices WHERE user_id = ${userId}`;

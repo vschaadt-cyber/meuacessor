@@ -38,7 +38,9 @@ function LoginPage() {
       // Só aceita voltar para caminhos internos.
       const target =
         back && back.startsWith("/") && !back.startsWith("//") ? back : "/";
-      await navigate({ href: target });
+      // Autorização de conector é uma página do servidor: precisa de carregamento completo.
+      if (target.startsWith("/oauth/")) window.location.assign(target);
+      else await navigate({ href: target });
     } catch {
       setError("Não foi possível entrar agora. Tente novamente.");
     } finally {

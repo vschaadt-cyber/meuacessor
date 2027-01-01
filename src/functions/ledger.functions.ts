@@ -77,58 +77,9 @@ export const updateEntry = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { sql, userId } = context;
-    const { defined } = await import("@/server/db.server");
-    const [current] = await sql`
-      SELECT id, account_id, description, description_raw, category, entity, manual_fields
-      FROM fin_entries WHERE id = ${data.id} AND user_id = ${userId}`;
-    if (!current) throw new Error("Lançamento não encontrado");
-
-    // Campos editados à mão viram autoridade: a classificação automática nunca mais sobrescreve.
-    const manual = new Set<string>(
-      ((current.manual_fields as string[] | null) ?? []).map(String),
-    );
-    for (const k of ["description", "category", "entity", "flow"] as const) {
-      if (data.patch[k] !== undefined) manual.add(k);
-    }
-
-    const p = data.patch;
-    const patch = defined({
-      category: p.category,
-      entity: p.entity,
-      description: p.description,
-      flow: p.flow,
-      status: p.status ?? "classified",
-      manual_fields: [...manual],
-    });
-    await sql`UPDATE fin_entries SET ${sql(patch)} WHERE id = ${data.id} AND user_id = ${userId}`;
-
-    // Aprende a edição como regra do estabelecimento naquele cartão/conta.
-    if (data.learn !== false && (p.entity || p.category || p.description)) {
-      const { merchantKey } = await import("@/core/ledger/classify");
-      const key = merchantKey(
-        current.description_raw || current.description || "",
-      );
-      if (key) {
-        const [existing] = await sql`
-          SELECT id FROM fin_rules
-          WHERE user_id = ${userId} AND match_key = ${key} AND account_id = ${current.account_id}`;
-        if (existing) {
-          const rulePatch = defined({
-            entity: p.entity,
-            category: p.category,
-            clean_name: p.description,
-          });
-          if (Object.keys(rulePatch).length) {
-            await sql`UPDATE fin_rules SET ${sql(rulePatch)} WHERE id = ${existing.id}`;
-          }
-        } else {
-          await sql`
-            INSERT INTO fin_rules (user_id, match_key, account_id, priority, entity, category, clean_name, sample)
-            VALUES (${userId}, ${key}, ${current.account_id}, 50, ${p.entity ?? null}, ${p.category ?? null},
-                    ${p.description ?? null}, ${current.description_raw ?? current.description})`;
-        }
-      }
-    }
+    const { applyEntryPatch } = await import("@/server/entry-update.server");
+    const found = await applyEntryPatch(sql, userId, data.id, data.patch, data.learn !== false);
+    if (!found) throw new Error("Lançamento não encontrado");
     return { ok: true };
   });
 

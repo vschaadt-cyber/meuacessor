@@ -55,6 +55,8 @@ export interface LedgerEntry {
   reference_month: string | null;
   installment_number: number | null;
   total_installments: number | null;
+  /** Mês em que a fatura desta compra fecha (AAAA-MM), informado pelo banco. */
+  bill_forecast?: string | null;
   superseded: boolean;
   /** Apenas campos de exibição extraídos do payload bruto (sem documentos/ids). */
   raw: EntryRawDisplay | null;

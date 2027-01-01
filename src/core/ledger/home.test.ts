@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, bankBrand, bankGroups, cardSummaries, monthFlow, paymentMethod, pixSummary, upcomingItems } from "./home";
+import { addMonths, bankBrand, bankGroups, cardSummaries, monthFlow, openBillEstimate, paymentMethod, pixSummary, upcomingItems } from "./home";
 import type { LedgerAccount, LedgerBill, LedgerEntry } from "./types";
 
 const base: LedgerAccount = {
@@ -54,6 +54,8 @@ function entry(p: Partial<LedgerEntry>): LedgerEntry {
   };
 }
 
+const purchase = (p: Partial<LedgerEntry>) => entry({ account_id: "nucard", ...p });
+
 function bill(p: Partial<LedgerBill>): LedgerBill {
   return {
     id: "b1",
@@ -88,8 +90,10 @@ describe("bancos", () => {
 
 describe("cartões", () => {
   it("calcula limite usado e próximo vencimento depois de fatura paga", () => {
-    const [c] = cardSummaries([card], [bill({})], "2026-12-13");
-    expect(c.openBill).toBe(800);
+    const [c] = cardSummaries([card], [bill({})], [purchase({ bill_forecast: "2027-01", amount: -300 })], "2026-12-13");
+    expect(c.monthBill).toBe(300); // não o total devido
+    expect(c.billClosed).toBe(false);
+    expect(c.totalOwed).toBe(800);
     expect(c.used).toBe(800);
     expect(c.usedPct).toBeCloseTo(8);
     expect(c.nextDue).toBe("2027-01-10");
@@ -97,9 +101,45 @@ describe("cartões", () => {
   });
 
   it("mantém o vencimento da fatura fechada ainda não paga", () => {
-    const [c] = cardSummaries([card], [bill({ due_date: "2026-12-20", paid: false })], "2026-12-13");
+    const [c] = cardSummaries([card], [bill({ due_date: "2026-12-20", paid: false })], [], "2026-12-13");
     expect(c.nextDue).toBe("2026-12-20");
     expect(c.closedUnpaid?.id).toBe("b1");
+    expect(c.monthBill).toBe(900);
+    expect(c.billClosed).toBe(true);
+  });
+
+  it("fatura parcial: ignora pagamento, abate estorno e projeta parcela que o banco não mandou", () => {
+    const rows = [
+      purchase({ amount: -100, bill_forecast: "2027-01" }),
+      purchase({ amount: 900, flow: "card_payment", description: "Pagamento recebido", bill_forecast: "2027-01" }),
+      purchase({ amount: 10, flow: "card_payment", description: "Estorno de Uber", bill_forecast: "2027-01" }),
+      // 2/3 não veio: projeta
+      purchase({ amount: -50, installment_number: 1, total_installments: 3, bill_forecast: "2026-12" }),
+      // 2/6 já veio, com centavos de diferença: não repete
+      purchase({ amount: -22.7, installment_number: 1, total_installments: 6, bill_forecast: "2026-12" }),
+      purchase({ amount: -22.66, installment_number: 2, total_installments: 6, bill_forecast: "2027-01" }),
+      // última parcela: acabou
+      purchase({ amount: -70, installment_number: 3, total_installments: 3, bill_forecast: "2026-12" }),
+      // parcela futura fica fora
+      purchase({ amount: -22.66, installment_number: 3, total_installments: 6, bill_forecast: "2027-02" }),
+    ];
+    expect(openBillEstimate(rows, "nucard", "2027-01")).toBe(162.66);
+    expect(openBillEstimate([], "nucard", "2027-01")).toBeNull();
+  });
+
+  it("cartão que fecha no mês anterior ao vencimento usa as compras certas", () => {
+    const rows = [
+      purchase({ amount: -200, bill_forecast: "2026-12" }),
+      purchase({ amount: -40, bill_forecast: "2027-01" }),
+    ];
+    const [c] = cardSummaries([card], [bill({ closing_date: "2026-11-27" })], rows, "2027-01-01");
+    expect(c.nextDue).toBe("2027-01-10");
+    expect(c.monthBill).toBe(200);
+  });
+
+  it("sem dados da fatura, não chuta o total devido", () => {
+    const [c] = cardSummaries([card], [bill({})], [], "2026-12-13");
+    expect(c.monthBill).toBeNull();
   });
 
   it("soma meses sem estourar o fim do mês", () => {
@@ -161,7 +201,7 @@ describe("fluxo do mês", () => {
 
 describe("o que vence", () => {
   it("inclui fatura aberta estimada sem duplicar fatura fechada", () => {
-    const cards = cardSummaries([card], [bill({})], "2026-12-13");
+    const cards = cardSummaries([card], [bill({})], [purchase({ bill_forecast: "2027-01", amount: -300 })], "2026-12-13");
     const items = upcomingItems(
       [{ kind: "recorrente", ref_id: "r", description: "Luz", due_date: "2026-12-15", amount: 120, paid: false, entity: "pessoal" }],
       [entry({ date: "2026-12-14", amount: -40 })],
@@ -173,7 +213,7 @@ describe("o que vence", () => {
     expect(items.map((i) => [i.date, i.amount])).toEqual([
       ["2026-12-14", -40],
       ["2026-12-15", -120],
-      ["2027-01-10", -800],
+      ["2027-01-10", -300],
     ]);
   });
 });

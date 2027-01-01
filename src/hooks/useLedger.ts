@@ -136,3 +136,14 @@ export function availableMonths(entries: LedgerEntry[]): string[] {
   set.add(currentMonth());
   return [...set].sort().reverse();
 }
+
+/** Último mês, até o atual, com lançamentos (da conta, se informada). Sem nenhum: o atual. */
+export function latestMonthWithEntries(entries: LedgerEntry[], accountId = "", current = currentMonth()): string {
+  let latest = "";
+  for (const e of entries) {
+    if (accountId && e.account_id !== accountId) continue;
+    const m = monthOf(e);
+    if (m <= current && m > latest) latest = m;
+  }
+  return latest || current;
+}

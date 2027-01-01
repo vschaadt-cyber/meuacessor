@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Circle, Copy, CreditCard, Pencil, Repeat } from "lucide-react";
+import { CheckCircle2, Circle, Copy, CreditCard, Paperclip, Pencil, Repeat } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -19,6 +19,7 @@ import {
   setRecurringPaid,
   type MonthBill,
 } from "@/functions/recurring.functions";
+import { attachBillFile, getGoogleStatus } from "@/functions/google.functions";
 import type { EntityId } from "@/core/ledger/types";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,30 @@ export function MonthBillsPage() {
     staleTime: 15_000,
   });
   const rows = q.data ?? [];
+
+  // O clipe só aparece com o Google conectado.
+  const fetchGoogle = useServerFn(getGoogleStatus);
+  const google = useQuery({ queryKey: ["google"], queryFn: () => fetchGoogle(), staleTime: 60_000 });
+  const attachFn = useServerFn(attachBillFile);
+  const attach = useMutation({
+    mutationFn: ({ row, file }: { row: MonthBill; file: File }) => {
+      const form = new FormData();
+      form.set("kind", row.kind);
+      form.set("ref_id", row.ref_id);
+      form.set("month", month);
+      form.set("file", file);
+      return attachFn({ data: form });
+    },
+    onSuccess: (res) => (res.ok ? toast.success(`No Drive: ${res.name}`) : toast.error(res.error)),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao enviar"),
+  });
+  const onAttach =
+    google.data?.status === "connected" && !google.data.missing.length
+      ? (row: MonthBill, file: File) => {
+          if (file.size > 5 * 1024 * 1024) toast.error("O arquivo precisa ter até 5 MB.");
+          else attach.mutate({ row, file });
+        }
+      : undefined;
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["month-bills"] });
@@ -109,7 +134,7 @@ export function MonthBillsPage() {
             <p className="p-6 text-center text-sm text-slate-500">Nada em aberto neste mês.</p>
           ) : (
             open.map((r) => (
-              <BillRow key={`${r.kind}-${r.ref_id}`} row={r} onToggle={() => toggle.mutate(r)} onEdit={() => setEditing(r)} />
+              <BillRow key={`${r.kind}-${r.ref_id}`} row={r} onToggle={() => toggle.mutate(r)} onEdit={() => setEditing(r)} onAttach={onAttach} />
             ))
           )}
         </Card>
@@ -121,7 +146,7 @@ export function MonthBillsPage() {
           {paid.length === 0 ? (
             <p className="p-6 text-center text-sm text-slate-500">Nenhum pagamento registrado ainda.</p>
           ) : (
-            paid.map((r) => <BillRow key={`${r.kind}-${r.ref_id}`} row={r} onToggle={() => toggle.mutate(r)} />)
+            paid.map((r) => <BillRow key={`${r.kind}-${r.ref_id}`} row={r} onToggle={() => toggle.mutate(r)} onAttach={onAttach} />)
           )}
         </Card>
       </section>
@@ -227,7 +252,17 @@ async function copy(text: string, what: string) {
   }
 }
 
-function BillRow({ row, onToggle, onEdit }: { row: MonthBill; onToggle: () => void; onEdit?: () => void }) {
+function BillRow({
+  row,
+  onToggle,
+  onEdit,
+  onAttach,
+}: {
+  row: MonthBill;
+  onToggle: () => void;
+  onEdit?: () => void;
+  onAttach?: (row: MonthBill, file: File) => void;
+}) {
   const ent = ENTITIES[row.entity as EntityId];
   const Icon = row.kind === "fatura" ? CreditCard : Repeat;
   return (
@@ -269,6 +304,25 @@ function BillRow({ row, onToggle, onEdit }: { row: MonthBill; onToggle: () => vo
           <button type="button" onClick={onEdit} aria-label="Informar valor do mês" className="text-slate-400 hover:text-slate-700">
             <Pencil className="h-4 w-4" />
           </button>
+        )}
+        {onAttach && (
+          <label
+            className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            title={row.paid ? "Anexar comprovante" : "Anexar boleto"}
+          >
+            <Paperclip className="h-4 w-4" />
+            <span className="sr-only">{row.paid ? "Anexar comprovante" : "Anexar boleto"}</span>
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) onAttach(row, file);
+              }}
+            />
+          </label>
         )}
       </div>
     </div>

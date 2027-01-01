@@ -175,7 +175,7 @@ export interface BudgetOverview {
   sync: SyncStatus;
 }
 
-export type NoticeKind = "budget_limit" | "save_goal" | "sync_failed" | "month_close" | "reminder";
+export type NoticeKind = "budget_limit" | "save_goal" | "sync_failed" | "month_close" | "reminder" | "google_failed";
 
 export interface NoticeDraft {
   kind: NoticeKind;

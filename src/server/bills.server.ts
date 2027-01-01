@@ -2,6 +2,12 @@
 import { todayLocal } from "@/core/budget/time";
 import type { Sql } from "./db.server";
 
+/** Conta marcada: atualiza o evento no Google, sem segurar a resposta. */
+const updateGoogle = (sql: Sql, userId: string) =>
+  void import("./gsync/sync.server")
+    .then((m) => m.syncInBackground(sql, userId))
+    .catch(() => console.error("[google] não iniciou"));
+
 export interface MonthBill {
   kind: "fatura" | "recorrente";
   ref_id: string;
@@ -123,6 +129,7 @@ export async function markBillPaid(
   const rows = await sql`
     UPDATE fin_bills SET paid = ${paid}, paid_at = ${paidAt}
     WHERE id = ${id} AND user_id = ${userId} RETURNING id`;
+  if (rows.length) updateGoogle(sql, userId);
   return rows.length > 0;
 }
 
@@ -164,6 +171,7 @@ export async function markRecurringPaid(
     DO UPDATE SET paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at,
       amount = COALESCE(EXCLUDED.amount, fin_recurring_payments.amount),
       entry_id = EXCLUDED.entry_id`;
+  updateGoogle(sql, userId);
 }
 
 /** Valor e boleto de um mês, sem dizer que foi pago. null limpa e volta ao valor cadastrado. */
@@ -185,4 +193,5 @@ export async function setRecurringMonth(
     VALUES (${userId}, ${data.recurring_id}, ${data.month}, NULL, ${data.amount}, ${data.boleto_code})
     ON CONFLICT (recurring_id, month)
     DO UPDATE SET amount = EXCLUDED.amount, boleto_code = EXCLUDED.boleto_code`;
+  updateGoogle(sql, userId);
 }

@@ -114,5 +114,5 @@ Não incluir `in_personal_budget` no UPDATE da ingestão.
   da previsão.
 - Estorno no cartão chega como `card_payment` e não abate o gasto.
 - Pix/TED para conta própria sem marcação pode contar errado; o dono corrige o tipo no lançamento.
-- Fases futuras (MCP, Agenda/Drive, Sicoob, Pix com passkey): as regras ficam puras em `core/`, e os
+- Fases futuras (Sicoob, Pix com passkey): as regras ficam puras em `core/`, e os
   servidores em `server/`, reutilizáveis fora das server functions. Nada delas é criado agora.

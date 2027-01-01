@@ -9,6 +9,8 @@ import { db, type Sql } from "./db.server";
 import { loadSettings } from "./budget-data.server";
 import { refreshBudget } from "./budget-notices.server";
 import { runBankSync, SyncBusyError } from "./pierre.server";
+import { missingConfig } from "./gsync/auth.server";
+import { addNotice, syncGoogle } from "./gsync/sync.server";
 
 export const TICK_MS = 15 * 60 * 1000;
 const FIRST_TICK_MS = 10_000;
@@ -108,6 +110,38 @@ export async function schedulerTick(
   return "ok";
 }
 
+/** Agenda e Drive uma vez por dia, depois do banco. Avisa só na 3ª falha. */
+export async function googleTick(sql: Sql, now: Date = new Date()): Promise<void> {
+  if (missingConfig().length) return;
+  const day = todayLocal(now);
+  const users = await sql`SELECT user_id FROM google_connections WHERE status = 'connected'`;
+  for (const { user_id: userId } of users) {
+    const settings = await loadSettings(sql, userId);
+    if (localHour(now) < settings.sync_hour) continue;
+    const [slot] = await sql`
+      INSERT INTO fin_job_runs (user_id, job, run_date) VALUES (${userId}, 'google_sync', ${day})
+      ON CONFLICT (user_id, job, run_date) DO UPDATE
+        SET attempts = fin_job_runs.attempts + 1, started_at = now(), finished_at = NULL, ok = NULL
+        WHERE fin_job_runs.ok IS NOT TRUE AND fin_job_runs.attempts < ${MAX_ATTEMPTS}
+          AND fin_job_runs.started_at < now() - interval '1 hour'
+      RETURNING attempts`;
+    if (!slot) continue;
+    const result = await syncGoogle(sql, userId);
+    await sql`
+      UPDATE fin_job_runs SET ok = ${result !== "failed"}, finished_at = now()
+      WHERE user_id = ${userId} AND job = 'google_sync' AND run_date = ${day}`;
+    if (result === "failed" && slot.attempts >= MAX_ATTEMPTS) {
+      await addNotice(
+        sql,
+        userId,
+        `google:${day}`,
+        "A Agenda e o Drive não atualizaram",
+        "Tente em Minha conta, no botão Atualizar agora.",
+      );
+    }
+  }
+}
+
 /** Inicia uma única vez por processo. Não faz nada em teste, build ou sem banco. */
 export function startScheduler(): void {
   const g = globalThis as SchedulerGlobal;
@@ -122,7 +156,9 @@ export function startScheduler(): void {
     if (running) return;
     running = true;
     try {
-      await schedulerTick(db());
+      // Falha do banco não impede o Google, e vice-versa.
+      await schedulerTick(db()).catch((e) => console.error(`[agendador] erro no tique: ${errorTag(e)}`));
+      await googleTick(db());
     } catch (e) {
       console.error(`[agendador] erro no tique: ${errorTag(e)}`);
     } finally {

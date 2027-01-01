@@ -27,13 +27,24 @@ export async function askText(
   return text;
 }
 
+/**
+ * Chave só para ler a foto das notinhas: liga a foto sem mandar os lançamentos do banco
+ * para a classificação por IA, que depende de ANTHROPIC_API_KEY.
+ */
+const photoKey = () =>
+  process.env.RECEIPTS_AI_KEY || process.env.ANTHROPIC_API_KEY;
+
+export function photoAiEnabled(): boolean {
+  return !!photoKey();
+}
+
 /** Pergunta sobre uma foto (JPEG em base64). A foto não é guardada. */
 export async function askAboutImage(
   prompt: string,
   jpegBase64: string,
 ): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) throw new Error("IA desligada: configure ANTHROPIC_API_KEY.");
+  const apiKey = photoKey();
+  if (!apiKey) throw new Error("IA desligada: configure RECEIPTS_AI_KEY.");
   const { text } = await generateText({
     model: createAnthropic({ apiKey })(AI_MODEL),
     maxOutputTokens: 16_000,

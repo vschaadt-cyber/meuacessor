@@ -73,8 +73,8 @@ export const listReceipts = createServerFn({ method: "GET" })
 export const receiptPhotoEnabled = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async () => {
-    const { aiEnabled } = await import("@/server/ai.server");
-    return aiEnabled();
+    const { photoAiEnabled } = await import("@/server/ai.server");
+    return photoAiEnabled();
   });
 
 /** O que já dá para preencher a partir do QR code e, se a IA estiver ligada, da foto. */

@@ -7,6 +7,8 @@ import { MonthPicker } from "./MonthPicker";
 import { ENTITIES } from "@/core/entities";
 import { useCategories } from "@/hooks/useCategories";
 import { fmtBRL } from "@/core/format";
+import { cardSummaries } from "@/core/ledger/home";
+import { todayISO } from "@/core/ledger/spending";
 import { billMonth, billsOfMonth, displayAccountName } from "@/core/ledger/cash";
 import type { EntityId } from "@/core/ledger/types";
 
@@ -17,6 +19,11 @@ export function CardsPage() {
   const months = useMemo(() => availableMonths(data.entries), [data.entries]);
   const [month, setMonth] = useState(currentMonth());
   const [open, setOpen] = useState<string | null>(null);
+
+  const summaries = useMemo(
+    () => new Map(cardSummaries(data.accounts, data.bills, data.entries, todayISO()).map((s) => [s.account.id, s])),
+    [data.accounts, data.bills, data.entries],
+  );
 
   const cards = data.accounts.filter((a) => a.kind === "card" && a.active);
   if (isLoading) return <p className="text-sm text-slate-500">Carregando seus cartões…</p>;
@@ -49,7 +56,10 @@ export function CardsPage() {
           const bankAvailable = c.available_limit ?? null;
           const usedNow = bankAvailable !== null && limit > 0 ? Math.max(0, limit - bankAvailable) : bill?.paid ? spent : bill?.total ?? spent;
           const available = bankAvailable !== null ? bankAvailable : limit > 0 ? Math.max(0, limit - usedNow) : null;
-          const used = bill?.total ?? spent;
+          const summary = summaries.get(c.id);
+          // Fatura que ainda não fechou: soma parcial das compras dela, não o gasto do mês.
+          const partial = !bill && summary?.nextDue?.slice(0, 7) === month ? summary.monthBill : null;
+          const used = bill?.total ?? partial ?? spent;
           const isOpen = open === c.id;
 
           return (
@@ -88,6 +98,11 @@ export function CardsPage() {
                   >
                     {bill.paid ? `paga${bill.paid_at ? ` em ${new Date(`${bill.paid_at}T12:00:00`).toLocaleDateString("pt-BR")}` : ""}` : "em aberto"}
                   </span>
+                )}
+                {partial != null && (
+                  <p className="text-xs text-slate-500">
+                    parcial, o banco ainda não enviou a fatura fechada · vence em {new Date(`${summary?.nextDue}T12:00:00`).toLocaleDateString("pt-BR")}
+                  </p>
                 )}
                 {bill?.due_date && (
                   <p className="text-xs text-slate-500">

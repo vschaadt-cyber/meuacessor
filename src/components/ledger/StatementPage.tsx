@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Card } from "./Money";
-import { monthOf, useLedger, useLedgerMutations, availableMonths, currentMonth, monthLabel } from "@/hooks/useLedger";
+import { monthOf, useLedger, useLedgerMutations, availableMonths, latestMonthWithEntries, monthLabel } from "@/hooks/useLedger";
 import { ENTITIES } from "@/core/entities";
 import { useCategories } from "@/hooks/useCategories";
 import { CategorySelect } from "./CategorySelect";
@@ -24,7 +24,7 @@ export function StatementPage({ initialAccount }: { initialAccount?: string }) {
 
 
   const [account, setAccount] = useState(initialAccount ?? "");
-  const [month, setMonth] = useState(currentMonth());
+  const [pickedMonth, setMonth] = useState<string | null>(null);
   const [entity, setEntity] = useState("");
   const [category, setCategory] = useState("");
   const [flow, setFlow] = useState("");
@@ -32,6 +32,8 @@ export function StatementPage({ initialAccount }: { initialAccount?: string }) {
   const [q, setQ] = useState("");
 
   const months = useMemo(() => availableMonths(data.entries), [data.entries]);
+  // Até alguém escolher um mês, abre no último que tem lançamentos da conta filtrada.
+  const month = pickedMonth ?? latestMonthWithEntries(data.entries, account);
   const accounts = data.accounts;
   const accMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
 

@@ -80,8 +80,8 @@ function HomeDetails() {
 
   const banks = useMemo(() => bankGroups(data.accounts), [data.accounts]);
   const cash = banks.reduce((s, b) => s + b.balance, 0);
-  const cards = useMemo(() => cardSummaries(data.accounts, data.bills, today), [data.accounts, data.bills, today]);
-  const cardsOpen = cards.reduce((s, c) => s + c.openBill, 0);
+  const cards = useMemo(() => cardSummaries(data.accounts, data.bills, data.entries, today), [data.accounts, data.bills, data.entries, today]);
+  const cardsOpen = cards.reduce((s, c) => s + (c.monthBill ?? 0), 0);
 
   const scoped = useMemo(
     () => data.entries.filter((e) => entity === "all" || e.entity === entity),
@@ -152,7 +152,7 @@ function HomeDetails() {
             <p className="text-xs font-medium text-slate-300">Disponível hoje nas contas</p>
             <p className="mt-1 text-3xl font-bold tabular-nums tracking-tight sm:text-4xl">{fmtBRL(cash)}</p>
             <p className="mt-1 text-xs text-slate-400">
-              {cardsOpen > 0 ? <>Faturas abertas nos cartões: {fmtBRL(cardsOpen)}</> : "Nenhuma fatura aberta"}
+              {cardsOpen > 0 ? <>Próximas faturas dos cartões: {fmtBRL(cardsOpen)}</> : "Nenhuma fatura a pagar"}
             </p>
           </div>
           <button
@@ -211,8 +211,11 @@ function HomeDetails() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="text-[11px] text-slate-500">fatura aberta</p>
-                    <p className="text-base font-semibold tabular-nums text-slate-900">{fmtBRL(c.openBill)}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {c.nextDue ? `fatura de ${monthLabel(c.nextDue.slice(0, 7)).split(" ")[0]}` : "fatura"}
+                      {c.monthBill != null && (c.billClosed ? " · fechada" : " · parcial")}
+                    </p>
+                    <p className="text-base font-semibold tabular-nums text-slate-900">{c.monthBill != null ? fmtBRL(c.monthBill) : "—"}</p>
                   </div>
                 </div>
                 {c.usedPct != null && (
@@ -232,7 +235,13 @@ function HomeDetails() {
                     </p>
                   </div>
                 )}
-                {c.closedUnpaid && (
+                {c.totalOwed > 0 && (
+                  <p className="mt-2 flex justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                    <span>Total devido, com parcelas futuras</span>
+                    <span className="tabular-nums">{fmtBRL(c.totalOwed)}</span>
+                  </p>
+                )}
+                {c.closedUnpaid && c.closedUnpaid.due_date !== c.nextDue && (
                   <p className="mt-2 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-800">
                     Fatura fechada de {fmtBRL(Math.abs(c.closedUnpaid.total))} vence {shortDate(c.closedUnpaid.due_date as string)}
                   </p>

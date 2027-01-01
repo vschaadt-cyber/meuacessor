@@ -93,8 +93,12 @@ function lastDayOf(month: string): string {
 export interface CardSummary {
   account: LedgerAccount;
   brand: BankBrand;
-  /** Fatura aberta (o que já foi gasto no ciclo atual). */
-  openBill: number;
+  /** Fatura do próximo vencimento; null quando não há dados para saber. */
+  monthBill: number | null;
+  /** true: total da fatura fechada, vindo do banco. false: soma parcial do que já chegou. */
+  billClosed: boolean;
+  /** Tudo o que se deve no cartão hoje, com as parcelas dos próximos meses. */
+  totalOwed: number;
   /** Próximo vencimento estimado (pode ser null sem histórico). */
   nextDue: string | null;
   limit: number | null;
@@ -105,7 +109,51 @@ export interface CardSummary {
   closedUnpaid: LedgerBill | null;
 }
 
-export function cardSummaries(accounts: LedgerAccount[], bills: LedgerBill[], today: string): CardSummary[] {
+const isRefund = (e: LedgerEntry) => /ESTORNO|DEVOLUCAO|CANCELAMENTO|IOF DE VOLTA/i.test(norm(`${e.description_raw ?? ""} ${e.description}`));
+const cents = (v: number) => Math.round(Math.abs(v) * 100);
+
+/**
+ * Soma das compras de uma fatura que ainda não fechou. `closingMonth` é o mês em que ela fecha.
+ * Alguns bancos (Sicoob) não mandam a parcela seguinte de uma compra antiga: ela é
+ * projetada a partir da fatura anterior, sem repetir a que já tiver chegado.
+ */
+export function openBillEstimate(entries: LedgerEntry[], accountId: string, closingMonth: string): number | null {
+  const own = entries.filter((e) => e.account_id === accountId && !e.superseded && e.bill_forecast);
+  const current = own.filter((e) => e.bill_forecast === closingMonth);
+  const previousMonth = addMonths(`${closingMonth}-01`, -1).slice(0, 7);
+  const previous = own.filter((e) => e.bill_forecast === previousMonth && e.amount < 0);
+  let total = 0;
+  for (const e of current) {
+    if (e.amount < 0) total += cents(e.amount);
+    else if (isRefund(e)) total -= cents(e.amount); // pagamento da fatura anterior não abate esta
+  }
+  const arrived = current.filter((e) => e.amount < 0 && (e.installment_number ?? 0) > 1);
+  let projected = 0;
+  for (const e of previous) {
+    const n = e.installment_number ?? 0;
+    const of = e.total_installments ?? 0;
+    if (n < 1 || n >= of) continue;
+    // a primeira parcela costuma diferir das outras em centavos
+    const hit = arrived.findIndex(
+      (a) => a.installment_number === n + 1 && a.total_installments === of && Math.abs(cents(a.amount) - cents(e.amount)) <= 10,
+    );
+    if (hit >= 0) arrived.splice(hit, 1);
+    else {
+      total += cents(e.amount);
+      projected++;
+    }
+  }
+  return current.length || projected ? Math.max(0, total) / 100 : null;
+}
+
+const monthIndex = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7));
+
+export function cardSummaries(
+  accounts: LedgerAccount[],
+  bills: LedgerBill[],
+  entries: LedgerEntry[],
+  today: string,
+): CardSummary[] {
   return accounts
     .filter((a) => a.kind === "card" && a.active !== false)
     .map((a) => {
@@ -127,6 +175,19 @@ export function cardSummaries(accounts: LedgerAccount[], bills: LedgerBill[], to
         nextDue = `${month}-${String(a.due_day).padStart(2, "0")}`;
         if (nextDue < today) nextDue = addMonths(nextDue, 1);
       }
+      const totalOwed = Math.abs(a.balance ?? 0);
+      const closed = own.find((b) => b.due_date === nextDue && !b.paid) ?? null;
+      let monthBill: number | null = closed ? Math.abs(closed.total) : null;
+      if (!closed && nextDue) {
+        // Há cartão que fecha no mês do vencimento e cartão que fecha no mês anterior.
+        const ref = own.filter((b) => b.closing_date).sort((x, y) => (y.due_date as string).localeCompare(x.due_date as string))[0];
+        const offset = ref ? monthIndex(ref.closing_date as string) - monthIndex(ref.due_date as string) : 0;
+        const closingMonth = addMonths(`${nextDue.slice(0, 7)}-01`, offset).slice(0, 7);
+        const estimate = openBillEstimate(entries, a.id, closingMonth);
+        // a fatura nunca passa do total devido
+        if (estimate != null) monthBill = a.balance != null ? Math.min(estimate, totalOwed) : estimate;
+        else if (totalOwed === 0) monthBill = 0;
+      }
       const limit = a.credit_limit ?? null;
       const available = a.available_limit ?? null;
       const used = limit != null && available != null ? Math.max(0, limit - available) : null;
@@ -134,7 +195,9 @@ export function cardSummaries(accounts: LedgerAccount[], bills: LedgerBill[], to
       return {
         account: a,
         brand: bankBrand(a),
-        openBill: Math.abs(a.balance ?? 0),
+        monthBill,
+        billClosed: closed != null,
+        totalOwed,
         nextDue,
         limit,
         used,
@@ -143,7 +206,7 @@ export function cardSummaries(accounts: LedgerAccount[], bills: LedgerBill[], to
         closedUnpaid,
       };
     })
-    .sort((x, y) => y.openBill - x.openBill);
+    .sort((x, y) => (y.monthBill ?? y.totalOwed) - (x.monthBill ?? x.totalOwed));
 }
 
 // ---------------------------------------------------------------------------
@@ -379,12 +442,12 @@ export function upcomingItems(
   for (const c of cards) {
     if (c.closedUnpaid?.due_date) billDue.add(`${c.account.id}:${c.closedUnpaid.due_date}`);
     if (entity !== "all" && c.account.default_entity !== entity) continue;
-    if (!c.nextDue || c.nextDue < today || c.nextDue > until || c.openBill <= 0) continue;
+    if (!c.nextDue || c.nextDue < today || c.nextDue > until || !c.monthBill) continue;
     if (billDue.has(`${c.account.id}:${c.nextDue}`)) continue;
     out.push({
       date: c.nextDue,
-      description: `Fatura ${c.brand.name} (aberta)`,
-      amount: -c.openBill,
+      description: `Fatura ${c.brand.name} (parcial)`,
+      amount: -c.monthBill,
       kind: "fatura",
       refId: `open:${c.account.id}`,
     });

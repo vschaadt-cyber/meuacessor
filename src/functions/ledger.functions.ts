@@ -10,11 +10,14 @@ export const getLedger = createServerFn({ method: "GET" })
     const [accounts, entries, bills, rules] = await Promise.all([
       sql`SELECT * FROM fin_accounts WHERE user_id = ${userId} ORDER BY kind, name`,
       sql`
-        SELECT id, account_id, bill_id, date, description, description_raw, amount, flow, category, entity,
-               status, origin, reference_month, installment_number, total_installments, superseded, raw
-        FROM fin_entries
-        WHERE user_id = ${userId} AND superseded = false
-        ORDER BY date DESC
+        SELECT e.id, e.account_id, e.bill_id, e.date, e.description, e.description_raw, e.amount, e.flow,
+               e.category, e.entity, e.status, e.origin, e.reference_month, e.installment_number,
+               e.total_installments, e.superseded, e.raw, left(p.bill_forecast, 7) AS bill_forecast
+        FROM fin_entries e
+        LEFT JOIN pluggy_transactions p
+          ON e.origin = 'pluggy' AND p.id = e.external_id AND p.user_id = e.user_id
+        WHERE e.user_id = ${userId} AND e.superseded = false
+        ORDER BY e.date DESC
         LIMIT 5000`,
       sql`SELECT * FROM fin_bills WHERE user_id = ${userId} AND superseded = false`,
       sql`SELECT * FROM fin_rules WHERE user_id = ${userId} ORDER BY priority`,

@@ -45,10 +45,14 @@ conector personalizado.
 
 | Leitura | Escrita |
 |---|---|
-| `resumo_do_mes`, `quanto_posso_gastar`, `gastos_por_categoria`, `contas_a_vencer`, `saldos`, `buscar_lancamentos`, `progresso_da_meta` | `lancar_gasto`, `corrigir_categoria`, `criar_lembrete`, `marcar_conta_paga`, `criar_rascunho_de_pagamento` |
+| `resumo_do_mes`, `quanto_posso_gastar`, `gastos_por_categoria`, `contas_a_vencer`, `saldos`, `buscar_lancamentos`, `progresso_da_meta`, `notas_pendentes` | `lancar_gasto`, `registrar_nota`, `vincular_nota`, `corrigir_categoria`, `criar_lembrete`, `marcar_conta_paga`, `criar_rascunho_de_pagamento` |
 
 - `lancar_gasto` sem conta informada usa a conta manual **Dinheiro** (criada na primeira vez). É só
   para o que o banco não traz; cartão e conta conectados apareceriam duas vezes.
+- `registrar_nota`: mande a foto da notinha na conversa e peça "registre no Meu Acessor". Cartão e
+  Pix são ligados ao lançamento que o banco mandou (mesmo valor, data próxima); se ele ainda não
+  chegou, a nota espera e se liga na sincronização. Dinheiro vira gasto na conta **Dinheiro**.
+  Se houver mais de um lançamento possível, `vincular_nota` liga ao que você escolher.
 - `contas_a_vencer` mostra as atrasadas do mês atual e as dos próximos dias; atrasadas de meses
   anteriores ficam só no app.
 - `marcar_conta_paga` apenas registra; desfaz-se na tela de contas.

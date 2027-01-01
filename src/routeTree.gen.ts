@@ -21,6 +21,7 @@ import { Route as AuthenticatedFechamentoRouteImport } from './routes/_authentic
 import { Route as AuthenticatedGastosRouteImport } from './routes/_authenticated/gastos'
 import { Route as AuthenticatedImportarRouteImport } from './routes/_authenticated/importar'
 import { Route as AuthenticatedMetasRouteImport } from './routes/_authenticated/metas'
+import { Route as AuthenticatedNotasRouteImport } from './routes/_authenticated/notas'
 import { Route as AuthenticatedReceitasRouteImport } from './routes/_authenticated/receitas'
 import { Route as AuthenticatedRecorrentesRouteImport } from './routes/_authenticated/recorrentes'
 import { Route as AuthenticatedRegrasRouteImport } from './routes/_authenticated/regras'
@@ -89,6 +90,11 @@ const AuthenticatedMetasRoute = AuthenticatedMetasRouteImport.update({
   path: '/metas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedNotasRoute = AuthenticatedNotasRouteImport.update({
+  id: '/notas',
+  path: '/notas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedReceitasRoute = AuthenticatedReceitasRouteImport.update({
   id: '/receitas',
   path: '/receitas',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/gastos': typeof AuthenticatedGastosRoute
   '/importar': typeof AuthenticatedImportarRoute
   '/metas': typeof AuthenticatedMetasRoute
+  '/notas': typeof AuthenticatedNotasRoute
   '/receitas': typeof AuthenticatedReceitasRoute
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/regras': typeof AuthenticatedRegrasRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/gastos': typeof AuthenticatedGastosRoute
   '/importar': typeof AuthenticatedImportarRoute
   '/metas': typeof AuthenticatedMetasRoute
+  '/notas': typeof AuthenticatedNotasRoute
   '/receitas': typeof AuthenticatedReceitasRoute
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/regras': typeof AuthenticatedRegrasRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_authenticated/gastos': typeof AuthenticatedGastosRoute
   '/_authenticated/importar': typeof AuthenticatedImportarRoute
   '/_authenticated/metas': typeof AuthenticatedMetasRoute
+  '/_authenticated/notas': typeof AuthenticatedNotasRoute
   '/_authenticated/receitas': typeof AuthenticatedReceitasRoute
   '/_authenticated/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/_authenticated/regras': typeof AuthenticatedRegrasRoute
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/gastos'
     | '/importar'
     | '/metas'
+    | '/notas'
     | '/receitas'
     | '/recorrentes'
     | '/regras'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/gastos'
     | '/importar'
     | '/metas'
+    | '/notas'
     | '/receitas'
     | '/recorrentes'
     | '/regras'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/_authenticated/gastos'
     | '/_authenticated/importar'
     | '/_authenticated/metas'
+    | '/_authenticated/notas'
     | '/_authenticated/receitas'
     | '/_authenticated/recorrentes'
     | '/_authenticated/regras'
@@ -357,6 +369,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMetasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/notas': {
+      id: '/_authenticated/notas'
+      path: '/notas'
+      fullPath: '/notas'
+      preLoaderRoute: typeof AuthenticatedNotasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/receitas': {
       id: '/_authenticated/receitas'
       path: '/receitas'
@@ -426,6 +445,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedGastosRoute: typeof AuthenticatedGastosRoute
   AuthenticatedImportarRoute: typeof AuthenticatedImportarRoute
   AuthenticatedMetasRoute: typeof AuthenticatedMetasRoute
+  AuthenticatedNotasRoute: typeof AuthenticatedNotasRoute
   AuthenticatedReceitasRoute: typeof AuthenticatedReceitasRoute
   AuthenticatedRecorrentesRoute: typeof AuthenticatedRecorrentesRoute
   AuthenticatedRegrasRoute: typeof AuthenticatedRegrasRoute
@@ -444,6 +464,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedGastosRoute: AuthenticatedGastosRoute,
   AuthenticatedImportarRoute: AuthenticatedImportarRoute,
   AuthenticatedMetasRoute: AuthenticatedMetasRoute,
+  AuthenticatedNotasRoute: AuthenticatedNotasRoute,
   AuthenticatedReceitasRoute: AuthenticatedReceitasRoute,
   AuthenticatedRecorrentesRoute: AuthenticatedRecorrentesRoute,
   AuthenticatedRegrasRoute: AuthenticatedRegrasRoute,

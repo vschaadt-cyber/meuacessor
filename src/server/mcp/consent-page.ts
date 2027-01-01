@@ -38,7 +38,7 @@ export function consentPage(p: {
     `<h1>Conectar ao Claude?</h1>
 <p><strong>${esc(p.clientName)}</strong> (nome informado pelo próprio aplicativo) quer acessar o Meu Acessor de ${esc(p.email)}.</p>
 <p>Poderá:</p>
-<ul><li>ver resumo, gastos, contas, saldos e lançamentos</li><li>lançar gasto, corrigir categoria, criar lembrete e marcar conta como paga</li><li>anotar rascunho de pagamento (não paga nada)</li></ul>
+<ul><li>ver resumo, gastos, contas, saldos e lançamentos</li><li>lançar gasto, registrar notinha, corrigir categoria, criar lembrete e marcar conta como paga</li><li>anotar rascunho de pagamento (não paga nada)</li></ul>
 <p>Depois de autorizar, o código de acesso vai para:</p>
 <p class="host"><strong>${esc(new URL(p.redirectUri).host)}</strong><br>${esc(p.redirectUri)}</p>
 <p>Só autorize se foi você que acabou de clicar em conectar, no Claude.</p>

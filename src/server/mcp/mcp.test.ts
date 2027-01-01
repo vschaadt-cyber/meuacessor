@@ -492,11 +492,126 @@ describe.skipIf(!url)("conector MCP (com banco)", () => {
     expect(last).toBe(429);
   });
 
+  it("notinha: liga ao cartão sem somar de novo, espera o banco e trata dúvida", async () => {
+    const { access } = await connect();
+    await tool(access, "resumo_do_mes"); // cria as categorias
+    const day = todayLocal();
+    const [card] = await sql`
+      INSERT INTO fin_accounts (user_id, kind, name, origin) VALUES (${userId}, 'card', 'Cartão Teste', 'pluggy') RETURNING id`;
+    const buy = async (amount: number, description: string) =>
+      (
+        await sql`
+        INSERT INTO fin_entries (user_id, account_id, date, description, amount, origin, reference_month)
+        VALUES (${userId}, ${card.id}, ${day}, ${description}, ${-amount}, 'pluggy', ${day.slice(0, 7)}) RETURNING id`
+      )[0].id as string;
+    const note = (loja: string, total: number, extra: object = {}) =>
+      tool(access, "registrar_nota", {
+        loja,
+        total,
+        data: day,
+        pagamento: "credito",
+        ...extra,
+      });
+
+    const first = await buy(80, "PAD MODELO");
+    const before = (await tool(access, "resumo_do_mes")).data.gasto;
+    const args = {
+      categoria: "Mercado",
+      itens: [{ descricao: "Pão", quantidade: 2, valor: 80 }],
+    };
+    const both = await Promise.all([
+      note("Padaria Modelo", 80, args),
+      note("Padaria Modelo", 80, args),
+    ]);
+    expect(both.map((r) => r.data.situacao).sort()).toEqual([
+      "ja_registrada",
+      "ligada",
+    ]);
+    expect((await tool(access, "resumo_do_mes")).data.gasto).toBe(before);
+    const [e] = await sql`SELECT category FROM fin_entries WHERE id = ${first}`;
+    expect(e.category).toBe("mercado");
+
+    // Ainda não chegou do banco: espera e liga depois da sincronização.
+    expect((await note("Posto", 60)).data.situacao).toBe("esperando_o_banco");
+    const late = await buy(60, "POSTO X");
+    const { linkPendingReceipts } = await import("../receipts.server");
+    expect(await linkPendingReceipts(sql, userId)).toBe(1);
+    expect(
+      (await sql`SELECT 1 FROM fin_receipts WHERE entry_id = ${late}`).length,
+    ).toBe(1);
+
+    // Dois iguais: pergunta. Duas notas disputando um lançamento: nenhuma liga sozinha.
+    await buy(10, "LOJA A");
+    const b = await buy(10, "LOJA B");
+    const doubt = await note("Mercadinho", 10);
+    expect(doubt.data.situacao).toBe("escolher_lancamento");
+    expect(doubt.data.opcoes).toHaveLength(2);
+    const link = { nota: doubt.data.nota, lancamento: b };
+    expect((await tool(access, "vincular_nota", link)).error).toBe(false);
+    expect(
+      (await tool(access, "vincular_nota", { ...link, lancamento: late }))
+        .error,
+    ).toBe(true);
+    await note("Um", 33);
+    await note("Dois", 33);
+    await buy(33, "QUALQUER");
+    expect(await linkPendingReceipts(sql, userId)).toBe(0);
+    expect(
+      (await tool(access, "notas_pendentes")).data.notas.map(
+        (n: any) => n.opcoes.length,
+      ),
+    ).toEqual([1, 1]);
+
+    // Dinheiro vira lançamento; chave errada é recusada.
+    const cash = await note("Feira", 12, {
+      pagamento: "dinheiro",
+      categoria: "Mercado",
+    });
+    expect(cash.data.situacao).toBe("lancada_em_dinheiro");
+    expect(
+      (await sql`SELECT amount FROM fin_entries WHERE origin = 'manual'`)[0]
+        .amount,
+    ).toBe(-12);
+    expect((await note("X", 5, { chave: "1".repeat(44) })).error).toBe(true);
+  });
+
+  it("preenche a notinha pela foto, com a chave do QR code e a loja já conhecida", async () => {
+    const { prepare } = await import("../receipt-read.server");
+    const answer = JSON.stringify({
+      loja: "Loja da Foto",
+      data: "2026-01-10",
+      total: 50,
+      pagamento: "debito",
+      chave: null,
+      itens: [{ descricao: "Parafuso", quantidade: 2, valor: 50 }],
+    });
+    const photo = { qr: null, photo: "x" };
+    expect(await prepare(sql, userId, photo, async () => answer)).toMatchObject({
+      ok: true,
+      key: null,
+      merchant: "Loja da Foto",
+      total: 50,
+      payment: "debito",
+    });
+    // IA fora do ar: o dono ainda preenche à mão.
+    const failed = await prepare(sql, userId, photo, async () => {
+      throw new Error("fora");
+    });
+    expect(failed).toMatchObject({ ok: false, total: null });
+    expect(failed.message).toContain("Não consegui ler a foto");
+    // Só vira link se o QR code apontar para um site do governo.
+    const qr = "https://golpe.example/nfce?p=123";
+    expect(await prepare(sql, userId, { qr })).toMatchObject({
+      ok: false,
+      officialUrl: null,
+    });
+  });
+
   it("ferramentas: ler, escrever, sem vazar dados e sem executar pagamento", async () => {
     const { access } = await connect();
     const list = (await (await rpc(access, "tools/list")).json()) as any;
     const names = list.result.tools.map((t: any) => t.name) as string[];
-    expect(names).toHaveLength(12);
+    expect(names).toHaveLength(15);
     expect(names.filter((n) => /aprov|execut|transfer|^pagar/.test(n))).toEqual(
       [],
     );

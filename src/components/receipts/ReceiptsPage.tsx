@@ -76,7 +76,6 @@ export function ReceiptsPage() {
               <input
                 type="file"
                 accept="image/*"
-                capture="environment"
                 className="sr-only"
                 disabled={prepare.isPending}
                 onChange={(e) => {

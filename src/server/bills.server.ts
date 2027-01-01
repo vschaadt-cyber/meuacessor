@@ -13,6 +13,13 @@ export interface MonthBill {
   paid: boolean;
   paid_at: string | null;
   matched_entry_id: string | null;
+  /** Conta de valor variável cujo valor deste mês ainda não se sabe. */
+  estimated: boolean;
+  payment_method: string | null;
+  /** Chave Pix de quem recebe. */
+  payment_key: string | null;
+  /** Linha digitável do boleto deste mês. */
+  boleto_code: string | null;
 }
 
 const monthRange = (month: string) => {
@@ -46,14 +53,16 @@ export async function loadMonthBills(
 
   const recurring = await sql`
     SELECT r.*, p.paid AS p_paid, p.paid_at AS p_paid_at, p.amount AS p_amount, p.entry_id AS p_entry_id,
-      (SELECT e.id FROM fin_entries e
+      p.boleto_code, auto.id AS auto_entry_id, auto.amount AS auto_amount, linked.amount AS linked_amount
+    FROM fin_recurring r
+    LEFT JOIN fin_recurring_payments p ON p.recurring_id = r.id AND p.month = ${month}
+    LEFT JOIN fin_entries linked ON linked.id = p.entry_id
+    LEFT JOIN LATERAL (SELECT e.id, e.amount FROM fin_entries e
         WHERE e.user_id = r.user_id AND e.superseded = false AND e.amount < 0
           AND e.date BETWEEN ${start} AND ${end}
           AND r.match_key IS NOT NULL AND r.match_key <> ''
           AND (e.description ILIKE '%' || r.match_key || '%' OR e.description_raw ILIKE '%' || r.match_key || '%')
-        ORDER BY e.date LIMIT 1) AS auto_entry_id
-    FROM fin_recurring r
-    LEFT JOIN fin_recurring_payments p ON p.recurring_id = r.id AND p.month = ${month}
+        ORDER BY e.date LIMIT 1) auto ON true
     WHERE r.user_id = ${userId} AND r.active
       AND r.starts_on <= ${end} AND (r.ends_on IS NULL OR r.ends_on >= ${start})
     ORDER BY r.due_day`;
@@ -69,12 +78,20 @@ export async function loadMonthBills(
     paid: b.paid,
     paid_at: b.paid_at,
     matched_entry_id: null,
+    estimated: false,
+    payment_method: null,
+    payment_key: null,
+    boleto_code: null,
   }));
 
   for (const r of recurring) {
     const day = Math.min(r.due_day as number, lastDay);
     const matched =
       (r.p_entry_id as string | null) ?? (r.auto_entry_id as string | null);
+    // Valor do mês: o informado; se a conta varia, o que o banco debitou; senão, o cadastrado.
+    const debited = r.amount_varies ? (r.linked_amount ?? r.auto_amount) : null;
+    const known =
+      r.p_amount ?? (debited == null ? null : Math.abs(Number(debited)));
     out.push({
       kind: "recorrente",
       ref_id: r.id,
@@ -82,10 +99,14 @@ export async function loadMonthBills(
       account: null,
       entity: r.entity,
       due_date: `${month}-${String(day).padStart(2, "0")}`,
-      amount: Number(r.p_amount ?? r.amount),
+      amount: Number(known ?? r.amount),
       paid: r.p_paid ?? !!matched,
       paid_at: r.p_paid_at ?? null,
       matched_entry_id: matched,
+      estimated: !!r.amount_varies && known == null,
+      payment_method: r.payment_method,
+      payment_key: r.payment_key,
+      boleto_code: r.boleto_code,
     });
   }
   return out.sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""));
@@ -140,6 +161,28 @@ export async function markRecurringPaid(
     INSERT INTO fin_recurring_payments (user_id, recurring_id, month, paid, paid_at, amount, entry_id)
     VALUES (${userId}, ${data.recurring_id}, ${data.month}, ${data.paid}, ${paidAt}, ${data.amount ?? null}, ${entryId})
     ON CONFLICT (recurring_id, month)
-    DO UPDATE SET paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at, amount = EXCLUDED.amount,
+    DO UPDATE SET paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at,
+      amount = COALESCE(EXCLUDED.amount, fin_recurring_payments.amount),
       entry_id = EXCLUDED.entry_id`;
+}
+
+/** Valor e boleto de um mês, sem dizer que foi pago. null limpa e volta ao valor cadastrado. */
+export async function setRecurringMonth(
+  sql: Sql,
+  userId: string,
+  data: {
+    recurring_id: string;
+    month: string;
+    amount: number | null;
+    boleto_code: string | null;
+  },
+): Promise<void> {
+  const [own] =
+    await sql`SELECT id FROM fin_recurring WHERE id = ${data.recurring_id} AND user_id = ${userId}`;
+  if (!own) throw new Error("Recorrente não encontrado");
+  await sql`
+    INSERT INTO fin_recurring_payments (user_id, recurring_id, month, paid, amount, boleto_code)
+    VALUES (${userId}, ${data.recurring_id}, ${data.month}, NULL, ${data.amount}, ${data.boleto_code})
+    ON CONFLICT (recurring_id, month)
+    DO UPDATE SET amount = EXCLUDED.amount, boleto_code = EXCLUDED.boleto_code`;
 }

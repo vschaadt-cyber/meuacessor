@@ -18,6 +18,8 @@ export interface RecurringRow {
   ends_on: string | null;
   active: boolean;
   notes: string | null;
+  amount_varies: boolean;
+  payment_key: string | null;
 }
 
 const MONTH = z.string().regex(/^\d{4}-\d{2}$/);
@@ -60,12 +62,32 @@ export const setRecurringPaid = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Valor e boleto de uma conta fixa em um mês, sem marcar como paga. */
+export const saveRecurringMonth = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((i: unknown) =>
+    z
+      .object({
+        recurring_id: z.string().uuid(),
+        month: MONTH,
+        amount: z.number().positive().nullable(),
+        boleto_code: z.string().regex(/^\d{47,48}$/).nullable(),
+      })
+      .parse(i),
+  )
+  .handler(async ({ context, data }) => {
+    const { setRecurringMonth } = await import("@/server/bills.server");
+    await setRecurringMonth(context.sql, context.userId, data);
+    return { ok: true };
+  });
+
 export const listRecurring = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }): Promise<RecurringRow[]> => {
     const { sql, userId } = context;
     const rows = await sql`
-      SELECT id, description, amount, due_day, category, entity, payment_method, match_key, starts_on, ends_on, active, notes
+      SELECT id, description, amount, due_day, category, entity, payment_method, match_key, starts_on, ends_on, active, notes,
+        amount_varies, payment_key
       FROM fin_recurring WHERE user_id = ${userId}
       ORDER BY active DESC, due_day`;
     return [...rows] as never;
@@ -87,6 +109,8 @@ const RecurringInput = z.object({
     .nullable(),
   active: z.boolean(),
   notes: z.string().max(500).nullable(),
+  amount_varies: z.boolean(),
+  payment_key: z.string().max(140).nullable(),
 });
 
 export const saveRecurring = createServerFn({ method: "POST" })

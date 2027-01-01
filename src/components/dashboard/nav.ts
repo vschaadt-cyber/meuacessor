@@ -27,7 +27,7 @@ export const SECTIONS: Section[] = [
     key: "inicio",
     title: "Início",
     icon: Home,
-    pages: [{ to: "/", title: "Início", subtitle: "Quanto você tem, quanto deve e o que vence" }],
+    pages: [{ to: "/", title: "Início", subtitle: "Quanto ainda dá para gastar e o que vence" }],
   },
   {
     key: "movimentacoes",
@@ -49,6 +49,7 @@ export const SECTIONS: Section[] = [
     icon: CalendarCheck,
     pages: [
       { to: "/contas", title: "Contas do mês", subtitle: "Tudo o que vence neste mês" },
+      { to: "/metas", title: "Metas", subtitle: "Limite, guardar e tetos" },
       { to: "/recorrentes", title: "Recorrentes", subtitle: "Contas fixas e lembretes" },
     ],
   },
@@ -60,6 +61,7 @@ export const SECTIONS: Section[] = [
       { to: "/gastos", title: "Gastos", subtitle: "No que você mais gastou no mês" },
       { to: "/receitas", title: "Receitas", subtitle: "Tudo o que entrou nas suas contas" },
       { to: "/resumo", title: "Mês a mês", subtitle: "Entradas, saídas e faturas ao longo dos meses" },
+      { to: "/fechamento", title: "Fechamento", subtitle: "Fechamento do mês: o que passou e onde cortar" },
     ],
   },
 ];

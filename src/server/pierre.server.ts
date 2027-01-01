@@ -9,6 +9,16 @@ import type { Sql } from "./db.server";
 import { ingestPluggy } from "./ingest.server";
 
 const API = "https://www.pierre.finance/tools/api";
+const REQUEST_TIMEOUT_MS = 60_000;
+/** Execução sem `finished_at` mais velha que isto é considerada morta (processo caiu). */
+export const SYNC_STALE_MINUTES = 20;
+
+export class SyncBusyError extends Error {
+  constructor() {
+    super("Já há uma sincronização em andamento. Aguarde alguns minutos.");
+    this.name = "SyncBusyError";
+  }
+}
 
 type Json = Record<string, any>;
 
@@ -19,7 +29,7 @@ function apiKey(): string {
 }
 
 async function pGet(path: string): Promise<Json> {
-  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${apiKey()}` } });
+  const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${apiKey()}` }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`Pierre ${path.split("?")[0]} falhou: ${res.status} ${(await res.text()).slice(0, 200)}`);
   const json = (await res.json()) as Json;
   if (json.success === false) throw new Error(`Pierre ${path.split("?")[0]}: ${json.error ?? json.message ?? "erro"}`);
@@ -29,7 +39,7 @@ async function pGet(path: string): Promise<Json> {
 /** Pede aos bancos dados novos. É lento e opcional: erros não derrubam a sincronização. */
 async function requestBankRefresh(): Promise<string | null> {
   try {
-    const res = await fetch(`${API}/manual-update`, { method: "POST", headers: { Authorization: `Bearer ${apiKey()}` } });
+    const res = await fetch(`${API}/manual-update`, { method: "POST", headers: { Authorization: `Bearer ${apiKey()}` }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
     const json = (await res.json().catch(() => ({}))) as Json;
     return res.ok ? null : String(json.message ?? json.error ?? res.status);
   } catch (e) {
@@ -87,8 +97,28 @@ async function upsertById(sql: Sql, table: string, rows: Json[]) {
   }
 }
 
+/**
+ * Abre a execução em pluggy_sync_runs, recusando se já houver outra em andamento
+ * (manual x agendada, inclusive entre processos: a trava de transação serializa).
+ */
+async function startSyncRun(sql: Sql, userId: string): Promise<string> {
+  const id = await sql.begin(async (tx) => {
+    await tx`SELECT pg_advisory_xact_lock(hashtext(${"bank-sync:" + userId}))`;
+    const [busy] = await tx`
+      SELECT 1 FROM pluggy_sync_runs
+      WHERE user_id = ${userId} AND finished_at IS NULL
+        AND started_at > now() - make_interval(mins => ${SYNC_STALE_MINUTES})
+      LIMIT 1`;
+    if (busy) return null;
+    const [run] = await tx`INSERT INTO pluggy_sync_runs (user_id) VALUES (${userId}) RETURNING id`;
+    return run.id as string;
+  });
+  if (id === null) throw new SyncBusyError();
+  return id;
+}
+
 export async function runBankSync(sql: Sql, userId: string, opts: { refresh?: boolean } = {}) {
-  const [run] = await sql`INSERT INTO pluggy_sync_runs (user_id) VALUES (${userId}) RETURNING id`;
+  const runId = await startSyncRun(sql, userId);
   try {
     const from = process.env.BANK_FROM_DATE || "2026-06-01";
     const refreshError = opts.refresh ? await requestBankRefresh() : null;
@@ -208,11 +238,11 @@ export async function runBankSync(sql: Sql, userId: string, opts: { refresh?: bo
       refreshError,
       ledger,
     };
-    await sql`UPDATE pluggy_sync_runs SET finished_at = now(), ok = true, counts = ${sql.json(counts as never)} WHERE id = ${run.id}`;
+    await sql`UPDATE pluggy_sync_runs SET finished_at = now(), ok = true, counts = ${sql.json(counts as never)} WHERE id = ${runId}`;
     return counts;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    await sql`UPDATE pluggy_sync_runs SET finished_at = now(), ok = false, error = ${msg.slice(0, 2000)} WHERE id = ${run.id}`;
+    await sql`UPDATE pluggy_sync_runs SET finished_at = now(), ok = false, error = ${msg.slice(0, 2000)} WHERE id = ${runId}`;
     throw new Error(msg);
   }
 }

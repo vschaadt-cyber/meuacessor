@@ -4,6 +4,19 @@ Controle financeiro pessoal e das empresas (Pessoal, Archer e Luminare): contas,
 faturas, gastos por categoria, receitas, contas do mês e recorrentes. Os dados bancários
 chegam pela [Pierre Finance](https://docs.pierre.finance) (Open Finance) ou por importação de fatura em PDF.
 
+## Orçamento pessoal
+
+- **Início:** gasto pessoal do mês contra o limite (R$ 8.000), quanto dá para gastar por dia, previsão de fechamento,
+  quanto já foi guardado da meta (R$ 4.000) e os avisos que pedem ação.
+- **Metas** (em Planejar): limite, meta, salário, teto por categoria, contas fora do orçamento e o que foi guardado.
+- **Fechamento** (em Análises): o que passou do teto, assinaturas, 3 cortes sugeridos e planilha (CSV para Excel).
+- Só entra o gasto **pessoal**. Transferência, pagamento de fatura, poupança e cartão marcado fora do orçamento não contam.
+- Se o salário chega por TED, preencha em Metas quem paga (como aparece no extrato), senão não há aviso de guardar.
+- Conta paga por TED ou boleto que é fixa (aluguel, por exemplo): cadastre em Recorrentes com o texto de reconhecimento.
+- Os bancos são atualizados sozinhos uma vez por dia; três falhas seguidas no dia geram um aviso.
+
+Regras em detalhe: `docs/fase1-arquitetura.md`.
+
 ## Tecnologia
 
 - **App:** React 19 + TanStack Start (servidor Node), Tailwind e shadcn/ui

@@ -6,6 +6,7 @@ import { AlertCircle, ArrowDownLeft, ArrowUpRight, CalendarClock, Check, Chevron
 import { Area, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { Card } from "./Money";
+import { BudgetPanel } from "@/components/budget/BudgetPanel";
 import { EntityFilter, type EntityValue } from "./EntityFilter";
 import { currentMonth, monthLabel, useLedger } from "@/hooks/useLedger";
 import { todayISO } from "@/core/ledger/spending";
@@ -44,6 +45,15 @@ function nextMonth(month: string) {
 }
 
 export function HomePage() {
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <BudgetPanel />
+      <HomeDetails />
+    </div>
+  );
+}
+
+function HomeDetails() {
   const { data, isLoading, refetch } = useLedger();
   const [entity, setEntity] = useState<EntityValue>("all");
   const today = todayISO();
@@ -107,6 +117,7 @@ export function HomePage() {
     },
     onSuccess: () => {
       toast.success("Marcado como pago.");
+      qc.invalidateQueries({ queryKey: ["budget"] });
       qc.invalidateQueries({ queryKey: ["month-bills"] });
       qc.invalidateQueries({ queryKey: ["ledger"] });
     },
@@ -116,7 +127,11 @@ export function HomePage() {
   const sync = useMutation({
     mutationFn: () => syncFn({ data: { refresh: true } }),
     onSuccess: async () => {
-      await Promise.all([refetch(), qc.invalidateQueries({ queryKey: ["month-bills"] })]);
+      await Promise.all([
+        refetch(),
+        qc.invalidateQueries({ queryKey: ["month-bills"] }),
+        qc.invalidateQueries({ queryKey: ["budget"] }),
+      ]);
       toast.success("Bancos atualizados.");
     },
     onError: (e: Error) => toast.error(e.message || "Não consegui atualizar os bancos."),

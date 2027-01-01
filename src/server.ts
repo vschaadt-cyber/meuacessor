@@ -37,8 +37,22 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+// Sincronização diária dentro do próprio app. Este módulo só é carregado na primeira
+// requisição (o healthcheck em /login basta). Uma falha aqui nunca afeta as requisições.
+let schedulerRequested = false;
+function ensureScheduler() {
+  if (schedulerRequested) return;
+  schedulerRequested = true;
+  import("./server/scheduler.server")
+    .then((m) => m.startScheduler())
+    .catch((error) => {
+      console.error("[agendador] não iniciou:", error instanceof Error ? error.name : "erro");
+    });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    ensureScheduler();
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

@@ -6,7 +6,11 @@ export const Route = createFileRoute("/auth/google/")({
     handlers: {
       GET: async () => {
         const { googleEnabled, googleAuthStart, GOOGLE_STATE_COOKIE } = await import("@/server/google.server");
-        if (!googleEnabled()) return Response.redirect("/login?error=google", 302);
+        // Response.redirect exige URL completa; o cabeçalho Location aceita caminho relativo.
+        if (!googleEnabled()) {
+          const msg = encodeURIComponent("Login com Google não está configurado.");
+          return new Response(null, { status: 302, headers: { Location: `/login?error=${msg}` } });
+        }
         const { url, state } = googleAuthStart();
         const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
         return new Response(null, {

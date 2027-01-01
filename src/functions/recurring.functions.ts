@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/server/middleware";
+import { todayLocal } from "@/core/budget/time";
 
 export interface MonthBill {
   kind: "fatura" | "recorrente";
@@ -110,7 +111,7 @@ export const setBillPaid = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { sql, userId } = context;
-    const paidAt = data.paid ? new Date().toISOString().slice(0, 10) : null;
+    const paidAt = data.paid ? todayLocal() : null;
     await sql`UPDATE fin_bills SET paid = ${data.paid}, paid_at = ${paidAt} WHERE id = ${data.id} AND user_id = ${userId}`;
     return { ok: true };
   });
@@ -130,14 +131,33 @@ export const setRecurringPaid = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const { sql, userId } = context;
     const [own] =
-      await sql`SELECT id FROM fin_recurring WHERE id = ${data.recurring_id} AND user_id = ${userId}`;
+      await sql`SELECT id, match_key FROM fin_recurring WHERE id = ${data.recurring_id} AND user_id = ${userId}`;
     if (!own) throw new Error("Recorrente não encontrado");
-    const paidAt = data.paid ? new Date().toISOString().slice(0, 10) : null;
+    const paidAt = data.paid ? todayLocal() : null;
+    // Liga o pagamento ao lançamento do banco, quando der para reconhecer pelo match_key:
+    // é o que faz um aluguel pago por TED entrar no gasto do mês.
+    let entryId: string | null = null;
+    const key = (own.match_key as string | null)?.trim();
+    if (data.paid && key) {
+      const [y, m] = data.month.split("-").map(Number);
+      const end = `${data.month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
+      const [hit] = await sql`
+        SELECT id FROM fin_entries e
+        WHERE e.user_id = ${userId} AND e.superseded = false AND e.amount < 0
+          AND e.date BETWEEN ${`${data.month}-01`} AND ${end}
+          AND (position(lower(${key}) in lower(e.description)) > 0
+               OR position(lower(${key}) in lower(coalesce(e.description_raw, ''))) > 0)
+          AND NOT EXISTS (SELECT 1 FROM fin_recurring_payments p
+                          WHERE p.entry_id = e.id AND p.recurring_id <> ${data.recurring_id})
+        ORDER BY e.date LIMIT 1`;
+      entryId = (hit?.id as string | undefined) ?? null;
+    }
     await sql`
-      INSERT INTO fin_recurring_payments (user_id, recurring_id, month, paid, paid_at, amount)
-      VALUES (${userId}, ${data.recurring_id}, ${data.month}, ${data.paid}, ${paidAt}, ${data.amount ?? null})
+      INSERT INTO fin_recurring_payments (user_id, recurring_id, month, paid, paid_at, amount, entry_id)
+      VALUES (${userId}, ${data.recurring_id}, ${data.month}, ${data.paid}, ${paidAt}, ${data.amount ?? null}, ${entryId})
       ON CONFLICT (recurring_id, month)
-      DO UPDATE SET paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at, amount = EXCLUDED.amount`;
+      DO UPDATE SET paid = EXCLUDED.paid, paid_at = EXCLUDED.paid_at, amount = EXCLUDED.amount,
+        entry_id = EXCLUDED.entry_id`;
     return { ok: true };
   });
 

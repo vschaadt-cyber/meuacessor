@@ -12,6 +12,8 @@ export function db(): postgres.Sql {
     if (!url) throw new Error("DATABASE_URL não configurada");
     client = postgres(url, {
       max: 10,
+      // fecha conexões paradas, para o processo encerrar quando o contêiner for parado
+      idle_timeout: 20,
       // numeric volta como string por padrão; convertemos para number.
       types: {
         numeric: {

@@ -9,6 +9,7 @@
  * - Categorias com counts_as_spending = false (ex.: estornos e ajustes) não contam.
  * - Lançamentos com data futura ficam num balde separado ("previstos").
  */
+import { todayLocal } from "../budget/time";
 import type { LedgerCategory } from "./categories";
 import { GROUP_ORDER, categoryOf, indexCategories, type CategoryGroup } from "./categories";
 import type { LedgerAccount, LedgerEntry } from "./types";
@@ -44,9 +45,9 @@ export interface SpendingTotals {
   reviewRows: LedgerEntry[];
 }
 
+/** "Hoje" em America/Sao_Paulo (o servidor roda em UTC). */
 export function todayISO(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return todayLocal();
 }
 
 /** Mês de consumo: sempre a data da compra. */

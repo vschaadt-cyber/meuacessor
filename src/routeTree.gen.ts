@@ -17,8 +17,10 @@ import { Route as AuthenticatedCategoriasRouteImport } from './routes/_authentic
 import { Route as AuthenticatedContaRouteImport } from './routes/_authenticated/conta'
 import { Route as AuthenticatedContasRouteImport } from './routes/_authenticated/contas'
 import { Route as AuthenticatedExtratoRouteImport } from './routes/_authenticated/extrato'
+import { Route as AuthenticatedFechamentoRouteImport } from './routes/_authenticated/fechamento'
 import { Route as AuthenticatedGastosRouteImport } from './routes/_authenticated/gastos'
 import { Route as AuthenticatedImportarRouteImport } from './routes/_authenticated/importar'
+import { Route as AuthenticatedMetasRouteImport } from './routes/_authenticated/metas'
 import { Route as AuthenticatedReceitasRouteImport } from './routes/_authenticated/receitas'
 import { Route as AuthenticatedRecorrentesRouteImport } from './routes/_authenticated/recorrentes'
 import { Route as AuthenticatedRegrasRouteImport } from './routes/_authenticated/regras'
@@ -66,6 +68,11 @@ const AuthenticatedExtratoRoute = AuthenticatedExtratoRouteImport.update({
   path: '/extrato',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedFechamentoRoute = AuthenticatedFechamentoRouteImport.update({
+  id: '/fechamento',
+  path: '/fechamento',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedGastosRoute = AuthenticatedGastosRouteImport.update({
   id: '/gastos',
   path: '/gastos',
@@ -74,6 +81,11 @@ const AuthenticatedGastosRoute = AuthenticatedGastosRouteImport.update({
 const AuthenticatedImportarRoute = AuthenticatedImportarRouteImport.update({
   id: '/importar',
   path: '/importar',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMetasRoute = AuthenticatedMetasRouteImport.update({
+  id: '/metas',
+  path: '/metas',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedReceitasRoute = AuthenticatedReceitasRouteImport.update({
@@ -121,8 +133,10 @@ export interface FileRoutesByFullPath {
   '/conta': typeof AuthenticatedContaRoute
   '/contas': typeof AuthenticatedContasRoute
   '/extrato': typeof AuthenticatedExtratoRoute
+  '/fechamento': typeof AuthenticatedFechamentoRoute
   '/gastos': typeof AuthenticatedGastosRoute
   '/importar': typeof AuthenticatedImportarRoute
+  '/metas': typeof AuthenticatedMetasRoute
   '/receitas': typeof AuthenticatedReceitasRoute
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/regras': typeof AuthenticatedRegrasRoute
@@ -138,8 +152,10 @@ export interface FileRoutesByTo {
   '/conta': typeof AuthenticatedContaRoute
   '/contas': typeof AuthenticatedContasRoute
   '/extrato': typeof AuthenticatedExtratoRoute
+  '/fechamento': typeof AuthenticatedFechamentoRoute
   '/gastos': typeof AuthenticatedGastosRoute
   '/importar': typeof AuthenticatedImportarRoute
+  '/metas': typeof AuthenticatedMetasRoute
   '/receitas': typeof AuthenticatedReceitasRoute
   '/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/regras': typeof AuthenticatedRegrasRoute
@@ -158,8 +174,10 @@ export interface FileRoutesById {
   '/_authenticated/conta': typeof AuthenticatedContaRoute
   '/_authenticated/contas': typeof AuthenticatedContasRoute
   '/_authenticated/extrato': typeof AuthenticatedExtratoRoute
+  '/_authenticated/fechamento': typeof AuthenticatedFechamentoRoute
   '/_authenticated/gastos': typeof AuthenticatedGastosRoute
   '/_authenticated/importar': typeof AuthenticatedImportarRoute
+  '/_authenticated/metas': typeof AuthenticatedMetasRoute
   '/_authenticated/receitas': typeof AuthenticatedReceitasRoute
   '/_authenticated/recorrentes': typeof AuthenticatedRecorrentesRoute
   '/_authenticated/regras': typeof AuthenticatedRegrasRoute
@@ -179,8 +197,10 @@ export interface FileRouteTypes {
     | '/conta'
     | '/contas'
     | '/extrato'
+    | '/fechamento'
     | '/gastos'
     | '/importar'
+    | '/metas'
     | '/receitas'
     | '/recorrentes'
     | '/regras'
@@ -196,8 +216,10 @@ export interface FileRouteTypes {
     | '/conta'
     | '/contas'
     | '/extrato'
+    | '/fechamento'
     | '/gastos'
     | '/importar'
+    | '/metas'
     | '/receitas'
     | '/recorrentes'
     | '/regras'
@@ -215,8 +237,10 @@ export interface FileRouteTypes {
     | '/_authenticated/conta'
     | '/_authenticated/contas'
     | '/_authenticated/extrato'
+    | '/_authenticated/fechamento'
     | '/_authenticated/gastos'
     | '/_authenticated/importar'
+    | '/_authenticated/metas'
     | '/_authenticated/receitas'
     | '/_authenticated/recorrentes'
     | '/_authenticated/regras'
@@ -292,6 +316,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedExtratoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/fechamento': {
+      id: '/_authenticated/fechamento'
+      path: '/fechamento'
+      fullPath: '/fechamento'
+      preLoaderRoute: typeof AuthenticatedFechamentoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/gastos': {
       id: '/_authenticated/gastos'
       path: '/gastos'
@@ -304,6 +335,13 @@ declare module '@tanstack/react-router' {
       path: '/importar'
       fullPath: '/importar'
       preLoaderRoute: typeof AuthenticatedImportarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/metas': {
+      id: '/_authenticated/metas'
+      path: '/metas'
+      fullPath: '/metas'
+      preLoaderRoute: typeof AuthenticatedMetasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/receitas': {
@@ -364,8 +402,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedContaRoute: typeof AuthenticatedContaRoute
   AuthenticatedContasRoute: typeof AuthenticatedContasRoute
   AuthenticatedExtratoRoute: typeof AuthenticatedExtratoRoute
+  AuthenticatedFechamentoRoute: typeof AuthenticatedFechamentoRoute
   AuthenticatedGastosRoute: typeof AuthenticatedGastosRoute
   AuthenticatedImportarRoute: typeof AuthenticatedImportarRoute
+  AuthenticatedMetasRoute: typeof AuthenticatedMetasRoute
   AuthenticatedReceitasRoute: typeof AuthenticatedReceitasRoute
   AuthenticatedRecorrentesRoute: typeof AuthenticatedRecorrentesRoute
   AuthenticatedRegrasRoute: typeof AuthenticatedRegrasRoute
@@ -380,8 +420,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedContaRoute: AuthenticatedContaRoute,
   AuthenticatedContasRoute: AuthenticatedContasRoute,
   AuthenticatedExtratoRoute: AuthenticatedExtratoRoute,
+  AuthenticatedFechamentoRoute: AuthenticatedFechamentoRoute,
   AuthenticatedGastosRoute: AuthenticatedGastosRoute,
   AuthenticatedImportarRoute: AuthenticatedImportarRoute,
+  AuthenticatedMetasRoute: AuthenticatedMetasRoute,
   AuthenticatedReceitasRoute: AuthenticatedReceitasRoute,
   AuthenticatedRecorrentesRoute: AuthenticatedRecorrentesRoute,
   AuthenticatedRegrasRoute: AuthenticatedRegrasRoute,

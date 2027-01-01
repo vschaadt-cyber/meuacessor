@@ -26,7 +26,7 @@ conector personalizado.
 - "Entrar com Google" volta para o Início, não para a autorização: entre com email e senha, ou
   entre antes e clique em **Connect** de novo.
 - No Claude, vale deixar as ferramentas que alteram dados pedindo confirmação (não use "Always allow").
-- **Desligar:** Minha conta > **Cortar o acesso**. Trocar a senha também corta.
+- **Desligar:** Minha conta > **Cortar o acesso**. Trocar a senha também corta (e desconecta o Google).
 
 ## 10 perguntas de exemplo
 

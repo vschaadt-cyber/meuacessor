@@ -28,6 +28,7 @@ import { Route as AuthenticatedRegrasRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedResumoRouteImport } from './routes/_authenticated/resumo'
 import { Route as AuthenticatedSaldosRouteImport } from './routes/_authenticated/saldos'
 import { Route as AuthGoogleIndexRouteImport } from './routes/auth/google/index'
+import { Route as AuthGoogleAgendaRouteImport } from './routes/auth/google/agenda'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth/google/callback'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -125,6 +126,11 @@ const AuthGoogleIndexRoute = AuthGoogleIndexRouteImport.update({
   path: '/auth/google/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthGoogleAgendaRoute = AuthGoogleAgendaRouteImport.update({
+  id: '/auth/google/agenda',
+  path: '/auth/google/agenda',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthGoogleCallbackRoute = AuthGoogleCallbackRouteImport.update({
   id: '/auth/google/callback',
   path: '/auth/google/callback',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/regras': typeof AuthenticatedRegrasRoute
   '/resumo': typeof AuthenticatedResumoRoute
   '/saldos': typeof AuthenticatedSaldosRoute
+  '/auth/google/agenda': typeof AuthGoogleAgendaRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
   '/auth/google/': typeof AuthGoogleIndexRoute
 }
@@ -170,6 +177,7 @@ export interface FileRoutesByTo {
   '/resumo': typeof AuthenticatedResumoRoute
   '/saldos': typeof AuthenticatedSaldosRoute
   '/': typeof AuthenticatedIndexRoute
+  '/auth/google/agenda': typeof AuthGoogleAgendaRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
   '/auth/google': typeof AuthGoogleIndexRoute
 }
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/_authenticated/resumo': typeof AuthenticatedResumoRoute
   '/_authenticated/saldos': typeof AuthenticatedSaldosRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
+  '/auth/google/agenda': typeof AuthGoogleAgendaRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
   '/auth/google/': typeof AuthGoogleIndexRoute
 }
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/regras'
     | '/resumo'
     | '/saldos'
+    | '/auth/google/agenda'
     | '/auth/google/callback'
     | '/auth/google/'
   fileRoutesByTo: FileRoutesByTo
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/resumo'
     | '/saldos'
     | '/'
+    | '/auth/google/agenda'
     | '/auth/google/callback'
     | '/auth/google'
   id:
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/_authenticated/resumo'
     | '/_authenticated/saldos'
     | '/_authenticated/'
+    | '/auth/google/agenda'
     | '/auth/google/callback'
     | '/auth/google/'
   fileRoutesById: FileRoutesById
@@ -266,6 +278,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
+  AuthGoogleAgendaRoute: typeof AuthGoogleAgendaRoute
   AuthGoogleCallbackRoute: typeof AuthGoogleCallbackRoute
   AuthGoogleIndexRoute: typeof AuthGoogleIndexRoute
 }
@@ -405,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthGoogleIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/google/agenda': {
+      id: '/auth/google/agenda'
+      path: '/auth/google/agenda'
+      fullPath: '/auth/google/agenda'
+      preLoaderRoute: typeof AuthGoogleAgendaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/google/callback': {
       id: '/auth/google/callback'
       path: '/auth/google/callback'
@@ -459,6 +479,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
+  AuthGoogleAgendaRoute: AuthGoogleAgendaRoute,
   AuthGoogleCallbackRoute: AuthGoogleCallbackRoute,
   AuthGoogleIndexRoute: AuthGoogleIndexRoute,
 }

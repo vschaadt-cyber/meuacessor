@@ -315,6 +315,11 @@ function Notices({
                 </Link>
               </Button>
             )}
+            {n.kind === "google_failed" && (
+              <Button asChild size="sm" className="mt-1.5 h-7 rounded-full">
+                <Link to="/conta">Abrir Minha conta</Link>
+              </Button>
+            )}
             {n.kind === "sync_failed" && (
               <Button
                 size="sm"

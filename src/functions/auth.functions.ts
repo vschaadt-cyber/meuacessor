@@ -87,10 +87,8 @@ export const changePassword = createServerFn({ method: "POST" })
     await sql`UPDATE users SET password_hash = ${hash} WHERE id = ${user.id}`;
     // Derruba todas as sessões (outros aparelhos) e abre uma nova aqui.
     await destroySession();
-    await sql`DELETE FROM sessions WHERE user_id = ${user.id}`;
-    const { revokeAll } = await import("@/server/mcp/oauth.server");
-    await revokeAll(sql, user.id);
-    await sql`DELETE FROM login_devices WHERE user_id = ${user.id}`;
+    const { cutAllAccess } = await import("@/server/password.server");
+    await cutAllAccess(sql, user.id);
     await createSession(user.id);
     return { ok: true as const };
   });

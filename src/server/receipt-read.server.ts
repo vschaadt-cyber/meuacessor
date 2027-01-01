@@ -8,7 +8,7 @@ import {
   PHOTO_PROMPT,
   type PhotoReading,
 } from "@/core/receipts/photo";
-import { aiEnabled, askAboutImage } from "./ai.server";
+import { photoAiEnabled, askAboutImage } from "./ai.server";
 import type { Sql } from "./db.server";
 
 export interface PreparedReceipt {
@@ -46,7 +46,7 @@ export async function prepare(
 ): Promise<PreparedReceipt> {
   let photo: PhotoReading | null = null;
   let message: string | null = null;
-  if (input.photo && (aiEnabled() || ask !== askAboutImage)) {
+  if (input.photo && (photoAiEnabled() || ask !== askAboutImage)) {
     try {
       photo = parsePhotoAnswer(await ask(PHOTO_PROMPT, input.photo));
     } catch (e) {

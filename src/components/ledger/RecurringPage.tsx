@@ -44,6 +44,8 @@ const blank = (): RecurringRow => ({
   ends_on: null,
   active: true,
   notes: null,
+  amount_varies: false,
+  payment_key: null,
 });
 
 export function RecurringPage() {
@@ -58,6 +60,7 @@ export function RecurringPage() {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["recurring"] });
     qc.invalidateQueries({ queryKey: ["month-bills"] });
+    qc.invalidateQueries({ queryKey: ["budget"] });
   };
 
   const save = useMutation({
@@ -76,6 +79,8 @@ export function RecurringPage() {
           ends_on: row.ends_on || null,
           active: row.active,
           notes: row.notes?.trim() || null,
+          amount_varies: row.amount_varies,
+          payment_key: row.payment_key?.trim() || null,
         },
       }),
     onSuccess: () => {
@@ -138,6 +143,7 @@ export function RecurringPage() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
+                  {r.amount_varies && <span className="text-[11px] text-slate-400">em média</span>}
                   <Money value={Number(r.amount)} className="text-sm font-semibold" />
                   <button type="button" onClick={() => setEditing(r)} aria-label="Editar" className="text-slate-400 hover:text-slate-700">
                     <Pencil className="h-4 w-4" />
@@ -202,7 +208,7 @@ function RecurringDialog({
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Valor">
+              <Field label={d.amount_varies ? "Valor médio" : "Valor"}>
                 <input
                   value={String(d.amount)}
                   inputMode="decimal"
@@ -243,6 +249,14 @@ function RecurringDialog({
                 </select>
               </Field>
             </div>
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={d.amount_varies}
+                onChange={(e) => setDraft({ ...d, amount_varies: e.target.checked })}
+              />
+              O valor muda todo mês
+            </label>
             <Field label="Forma de pagamento">
               <select
                 value={d.payment_method}
@@ -256,6 +270,16 @@ function RecurringDialog({
                 ))}
               </select>
             </Field>
+            {d.payment_method === "pix" && (
+              <Field label="Chave Pix de quem recebe (opcional)">
+                <input
+                  value={d.payment_key ?? ""}
+                  maxLength={140}
+                  onChange={(e) => setDraft({ ...d, payment_key: e.target.value })}
+                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                />
+              </Field>
+            )}
             <Field label="Palavra-chave de conciliação (opcional)">
               <input
                 value={d.match_key ?? ""}

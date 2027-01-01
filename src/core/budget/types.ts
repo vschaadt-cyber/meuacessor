@@ -72,7 +72,8 @@ export interface BudgetRecurring {
 export interface BudgetRecurringPayment {
   recurring_id: string;
   month: Month;
-  paid: boolean;
+  /** null = só o valor do mês foi informado. */
+  paid: boolean | null;
   amount: number | null;
   entry_id: string | null;
 }

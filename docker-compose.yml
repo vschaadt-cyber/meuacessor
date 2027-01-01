@@ -25,7 +25,7 @@ services:
     image: ghcr.io/vschaadt-cyber/meuacessor:${APP_TAG:?defina APP_TAG no .env}
     restart: on-failure:5
     init: true
-    mem_limit: 768m
+    mem_limit: 2560m
     cpus: 1.0
     logging: *logging
     depends_on:
@@ -33,7 +33,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      NODE_OPTIONS: --max-old-space-size=512
+      NODE_OPTIONS: --max-old-space-size=2048
       PORT: "3000"
       DATABASE_URL: postgres://acessor:${POSTGRES_PASSWORD}@db:5432/acessor
       ADMIN_EMAIL: ${ADMIN_EMAIL}

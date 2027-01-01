@@ -299,6 +299,16 @@ export async function ingestPluggy(sql: Sql, userId: string) {
     }
   }
 
+  // Notinhas que esperavam o lançamento chegar. Também nunca derruba a sincronização.
+  try {
+    const { linkPendingReceipts } = await import("@/server/receipts.server");
+    await linkPendingReceipts(sql, userId);
+  } catch (e) {
+    console.error(
+      `[notas] não ligou as pendentes: ${e instanceof Error ? e.name : "erro"}`,
+    );
+  }
+
   // ignora chave não usada, mantém import estável
   void merchantKey;
 

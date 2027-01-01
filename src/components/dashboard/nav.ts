@@ -34,7 +34,10 @@ export const SECTIONS: Section[] = [
     title: "Movimentações",
     short: "Extrato",
     icon: ArrowLeftRight,
-    pages: [{ to: "/extrato", title: "Movimentações", subtitle: "Tudo o que entrou e saiu das contas e cartões" }],
+    pages: [
+      { to: "/extrato", title: "Extrato", subtitle: "Tudo o que entrou e saiu das contas e cartões" },
+      { to: "/notas", title: "Notinhas", subtitle: "Escaneie o QR code da nota e ligue ao gasto do cartão" },
+    ],
   },
   {
     key: "cartoes",

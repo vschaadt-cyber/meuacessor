@@ -17,6 +17,17 @@ import {
   markRecurringPaid,
 } from "../bills.server";
 import { applyEntryPatch } from "../entry-update.server";
+import { parseAccessKey } from "@/core/receipts/nfce";
+import {
+  attachReceipt,
+  cashAccount,
+  findCandidates,
+  insertManualExpense,
+  ReceiptError,
+  registerReceipt,
+  type BankEntry,
+  type ReceiptRow,
+} from "../receipts.server";
 import type { Sql } from "../db.server";
 
 /** Erro cuja mensagem pode ir para o Claude. */
@@ -69,6 +80,32 @@ function define(
   schemas[t.name] = { properties, required };
   return t;
 }
+
+const PAYMENT = z.enum(["credito", "debito", "pix", "dinheiro", "outro"]);
+
+const NEXT_STEP: Record<string, string> = {
+  escolher_lancamento:
+    "Mais de um lançamento combina. Pergunte ao dono qual é e use vincular_nota.",
+  esperando_o_banco:
+    "O lançamento ainda não chegou do banco. A nota será ligada sozinha quando chegar; não lance o gasto à mão.",
+  ja_registrada: "Esta nota já estava registrada; nada mudou.",
+};
+
+const showEntry = (e: BankEntry) => ({
+  ref: e.id,
+  data: e.date,
+  descricao: cleanText(e.description),
+  valor: e.amount,
+  conta: cleanText(displayAccountName(e.account), 60),
+});
+
+const showReceipt = (r: ReceiptRow) => ({
+  nota: r.id,
+  loja: cleanText(r.merchant, 100),
+  data: r.issued_on,
+  total: r.total,
+  pagamento: r.payment,
+});
 
 /** Uma escrita por vez por usuário: duas chamadas iguais juntas não duplicam nada. */
 function locked<T>(
@@ -401,9 +438,10 @@ export const TOOLS: Tool[] = [
             );
           }
           if (!account) {
-            [account] = await sql`
-            INSERT INTO fin_accounts (user_id, kind, name, origin)
-            VALUES (${userId}, 'bank', 'Dinheiro', 'manual') RETURNING id, name`;
+            account = {
+              id: await cashAccount(sql, userId),
+              name: "Dinheiro",
+            } as never;
           }
           const amount = -round(a.valor);
           const entity = a.entidade ?? "pessoal";
@@ -414,32 +452,17 @@ export const TOOLS: Tool[] = [
             AND date = ${date} AND amount = ${amount} AND description = ${a.descricao}
             AND created_at > now() - interval '2 minutes'`;
           if (dup) return { ja_lancado: true, ref: dup.id };
-          const [row] = await sql`
-          INSERT INTO fin_entries ${sql({
-            user_id: userId,
-            account_id: account.id,
+          const ref = await insertManualExpense(sql, userId, {
+            account: account.id,
             date,
-            description: a.descricao,
-            description_raw: a.descricao,
             amount,
-            flow: "expense",
+            description: a.descricao,
             category: category.slug,
             entity,
-            status: "classified",
-            origin: "manual",
-            reference_month: date.slice(0, 7),
-            manual_fields: [
-              "description",
-              "category",
-              "entity",
-              "flow",
-              "amount",
-            ],
-          })}
-          RETURNING id`;
+          });
           return {
             ok: true,
-            ref: row.id,
+            ref,
             data: date,
             valor: a.valor,
             categoria: category.label,
@@ -458,6 +481,161 @@ export const TOOLS: Tool[] = [
       entidade: { type: "string", enum: ENTITY.options },
     },
     ["descricao", "valor", "categoria"],
+  ),
+  define(
+    {
+      name: "registrar_nota",
+      title: "Registrar notinha",
+      description:
+        "Registra uma notinha (NFC-e ou cupom) a partir da foto que o dono mandou e liga ao lançamento que o banco já trouxe, sem contar o gasto duas vezes. " +
+        "Leia da foto: loja, data, VALOR TOTAL já com desconto, forma de pagamento, itens e a chave de acesso de 44 dígitos impressa perto do QR code. " +
+        "Se um dado estiver ilegível, pergunte; não invente. Nunca envie CPF, nome do consumidor nem anotações à mão. " +
+        "Cartão, débito e Pix só são ligados ao lançamento do banco (se ainda não chegou, a nota fica esperando e é ligada na próxima sincronização): não use lancar_gasto para eles. Dinheiro vira um lançamento.",
+      write: true,
+      input: z.object({
+        loja: text(100),
+        data: DATE,
+        total: MONEY,
+        pagamento: PAYMENT,
+        parcelas: z.number().int().min(1).max(48).optional(),
+        chave: z.string().max(600).optional(),
+        itens: z
+          .array(
+            z
+              .object({
+                descricao: text(100),
+                quantidade: z.number().finite().positive().max(1e6).optional(),
+                valor: z.number().finite().min(0).max(1e7),
+              })
+              .strict(),
+          )
+          .max(150)
+          .optional(),
+        categoria: z.string().min(1).max(60).optional(),
+        entidade: ENTITY.optional(),
+      }),
+      async run(ctx, a) {
+        const { userId } = ctx;
+        if (a.data > todayLocal())
+          throw new ToolError("A data da nota está no futuro. Confira a foto.");
+        const key = a.chave ? parseAccessKey(a.chave) : null;
+        if (a.chave && !key) {
+          throw new ToolError(
+            "A chave de acesso não confere (algum dígito foi lido errado). Releia os 44 dígitos na foto; se não der para ler, registre sem a chave.",
+          );
+        }
+        if (key && key.month !== a.data.slice(0, 7)) {
+          throw new ToolError(
+            `A chave é de uma nota de ${key.month}, mas a data informada é ${a.data}. Confira a foto.`,
+          );
+        }
+        const category = a.categoria
+          ? await findCategory(ctx, a.categoria, true)
+          : null;
+        if (a.pagamento === "dinheiro" && !category)
+          throw new ToolError("Nota em dinheiro precisa de uma categoria.");
+        const res = await locked(ctx, (sql) =>
+          registerReceipt(sql, userId, {
+            accessKey: key?.key ?? null,
+            merchant: a.loja,
+            issuedOn: a.data,
+            total: a.total,
+            payment: a.pagamento,
+            installments: a.parcelas ?? 1,
+            items: a.itens ?? [],
+            category: category?.slug ?? null,
+            entity: a.entidade ?? null,
+          }),
+        );
+        return {
+          situacao: res.status,
+          ...(NEXT_STEP[res.status] ? { aviso: NEXT_STEP[res.status] } : {}),
+          ...showReceipt(res.receipt),
+          ...(res.entry ? { lancamento: showEntry(res.entry) } : {}),
+          ...(res.options ? { opcoes: res.options.map(showEntry) } : {}),
+        };
+      },
+    },
+    {
+      loja: S("Nome da loja"),
+      data: S("Data de emissão, AAAA-MM-DD"),
+      total: N("Valor total pago, já com desconto"),
+      pagamento: {
+        type: "string",
+        enum: PAYMENT.options,
+        description: "Forma impressa na nota",
+      },
+      parcelas: N("Número de parcelas, se o dono disser"),
+      chave: S(
+        "Chave de acesso de 44 dígitos, ou o endereço do QR code se conseguir ler",
+      ),
+      itens: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            descricao: S("Produto"),
+            quantidade: N("Quantidade"),
+            valor: N("Valor total do item, já com desconto"),
+          },
+          required: ["descricao", "valor"],
+          additionalProperties: false,
+        },
+      },
+      categoria: S("Nome da categoria; obrigatória se for dinheiro"),
+      entidade: { type: "string", enum: ENTITY.options },
+    },
+    ["loja", "data", "total", "pagamento"],
+  ),
+  define({
+    name: "notas_pendentes",
+    title: "Notinhas pendentes",
+    description:
+      "Notinhas registradas que ainda não foram ligadas a um lançamento do banco, com as opções quando houver dúvida.",
+    write: false,
+    input: z.object({}),
+    async run({ sql, userId }) {
+      const rows = await sql<ReceiptRow[]>`
+        SELECT * FROM fin_receipts WHERE user_id = ${userId} AND entry_id IS NULL
+        ORDER BY issued_on DESC LIMIT 30`;
+      const notas = [];
+      for (const r of rows) {
+        const options = await findCandidates(sql, userId, r);
+        notas.push({
+          ...showReceipt(r),
+          opcoes: options.slice(0, 10).map(showEntry),
+        });
+      }
+      return { notas };
+    },
+  }),
+  define(
+    {
+      name: "vincular_nota",
+      title: "Vincular notinha",
+      description:
+        "Liga uma notinha a um lançamento escolhido pelo dono, ou troca a ligação errada. `nota` vem de registrar_nota ou notas_pendentes; `lancamento` é a ref das opções ou de buscar_lancamentos.",
+      write: true,
+      input: z.object({ nota: UUID, lancamento: UUID }),
+      async run(ctx, a) {
+        const { userId } = ctx;
+        try {
+          const { receipt, entry } = await locked(ctx, (sql) =>
+            attachReceipt(sql, userId, a.nota, a.lancamento),
+          );
+          return {
+            situacao: "ligada",
+            ...showReceipt(receipt),
+            lancamento: showEntry(entry),
+          };
+        } catch (e) {
+          if (e instanceof ReceiptError) throw new ToolError(e.message);
+          throw e;
+        }
+      },
+    },
+    { nota: S("id da nota"), lancamento: S("ref do lançamento") },
+    ["nota", "lancamento"],
   ),
   define(
     {

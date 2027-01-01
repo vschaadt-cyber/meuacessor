@@ -19,7 +19,11 @@ const scrypt = promisify(scryptCb) as (
 ) => Promise<Buffer>;
 
 export const SESSION_COOKIE = "acessor_session";
-const SESSION_DAYS = 30;
+/**
+ * Senha uma vez por aparelho: a sessão se renova a cada dia de uso e só cai depois de um ano
+ * sem abrir o app (os navegadores não guardam cookie por mais de 400 dias).
+ */
+const SESSION_DAYS = 365;
 
 // ---- Senhas (scrypt, formato "scrypt$salt$hash" em base64) ----
 
@@ -64,6 +68,10 @@ export function sessionCookieHeader(token: string, expires: Date): string {
 
 export async function createSession(userId: string): Promise<void> {
   const { token, expires } = await newSession(userId);
+  writeSessionCookie(token, expires);
+}
+
+function writeSessionCookie(token: string, expires: Date) {
   setCookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -71,6 +79,19 @@ export async function createSession(userId: string): Promise<void> {
     path: "/",
     expires,
   });
+}
+
+/** Empurra a validade da sessão em uso, no máximo uma vez por dia. */
+export async function renewSession(): Promise<void> {
+  const token = getCookie(SESSION_COOKIE);
+  if (!token) return;
+  const expires = new Date(Date.now() + SESSION_DAYS * 86400_000);
+  const [renewed] = await db()`
+    UPDATE sessions SET expires_at = ${expires}
+    WHERE id = ${sha256(token)} AND expires_at > now()
+      AND expires_at < ${new Date(expires.getTime() - 86400_000)}
+    RETURNING id`;
+  if (renewed) writeSessionCookie(token, expires);
 }
 
 export interface SessionUser {

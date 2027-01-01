@@ -3,8 +3,10 @@ import { z } from "zod";
 
 export const getSessionUser = createServerFn({ method: "GET" }).handler(
   async () => {
-    const { currentUser } = await import("@/server/auth.server");
-    return currentUser();
+    const { currentUser, renewSession } = await import("@/server/auth.server");
+    const user = await currentUser();
+    if (user) await renewSession();
+    return user;
   },
 );
 

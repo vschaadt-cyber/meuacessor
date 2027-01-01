@@ -1,53 +1,101 @@
-# Sobe na VPS: banco, app e backup diário.
-# O HTTPS fica com o Traefik que já roda na VPS (labels abaixo).
-# Uso: preencha o .env (veja .env.example) e rode `docker compose up -d`.
+# Meu Acessor na VPS (igual ao /docker/meu-acessor/docker-compose.yml). Segredos só no .env.
+# O app usa imagem pronta, marcada com o commit (APP_TAG no .env). Nada é compilado aqui.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   db:
     image: postgres:17
     restart: unless-stopped
+    mem_limit: 1g
+    logging: *logging
     environment:
       POSTGRES_DB: acessor
       POSTGRES_USER: acessor
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U acessor -d acessor"]
       interval: 5s
-      retries: 10
+      retries: 20
 
   app:
-    image: ghcr.io/vschaadt-cyber/meuacessor:latest
-    build: .
-    restart: unless-stopped
+    image: ghcr.io/vschaadt-cyber/meuacessor:${APP_TAG:?defina APP_TAG no .env}
+    restart: on-failure:5
+    init: true
+    mem_limit: 768m
+    cpus: 1.0
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy
-    env_file: .env
     environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=512
+      PORT: "3000"
       DATABASE_URL: postgres://acessor:${POSTGRES_PASSWORD}@db:5432/acessor
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      PIERRE_API_KEY: ${PIERRE_API_KEY}
+      BANK_FROM_DATE: ${BANK_FROM_DATE}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      APP_URL: https://${APP_DOMAIN}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GOOGLE_ALLOWED_EMAILS: ${GOOGLE_ALLOWED_EMAILS}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     labels:
       - traefik.enable=true
-      - traefik.http.routers.acessor.rule=Host(`${APP_DOMAIN:?defina APP_DOMAIN no .env}`)
-      - traefik.http.routers.acessor.entrypoints=websecure
-      - traefik.http.routers.acessor.tls.certresolver=letsencrypt
-      - traefik.http.services.acessor.loadbalancer.server.port=3000
+      - traefik.http.routers.meuacessor.rule=Host(`${APP_DOMAIN}`)
+      - traefik.http.routers.meuacessor.entrypoints=websecure
+      - traefik.http.routers.meuacessor.tls=true
+      - traefik.http.routers.meuacessor.tls.certresolver=letsencrypt
+      - traefik.http.services.meuacessor.loadbalancer.server.port=3000
 
-  # Backup diário do banco (guarda os últimos 14 dias em ./backups).
+  # Backup diário (14 dias). Grava em .tmp, valida e só então renomeia; só apaga os antigos se o novo deu certo.
   backup:
     image: postgres:17
     restart: unless-stopped
+    init: true
+    mem_limit: 256m
+    logging: *logging
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - ./backups:/backups
-    entrypoint: >
-      sh -c 'while true; do
-        pg_dump -h db -U acessor -Fc acessor > /backups/acessor-$$(date +%F).dump;
-        find /backups -name "*.dump" -mtime +14 -delete;
-        sleep 86400; done'
+      - backups:/backups
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        trap 'exit 0' TERM INT
+        sleep 60 & wait $$!
+        while true; do
+          f=/backups/acessor-$$(date +%F).dump
+          if pg_dump -h db -U acessor -Fc -f "$$f.tmp" acessor && pg_restore --list "$$f.tmp" >/dev/null; then
+            mv "$$f.tmp" "$$f"
+            find /backups -name '*.dump' -mtime +14 -delete
+            echo "backup OK: $$f"
+          else
+            rm -f "$$f.tmp"
+            echo "ERRO: backup falhou; os antigos foram mantidos" >&2
+          fi
+          sleep 86400 & wait $$!
+        done
+    healthcheck:
+      test: ["CMD-SHELL", "find /backups -name 'acessor-*.dump' -mmin -1560 | grep -q ."]
+      interval: 60s
+      start_period: 120s
+      retries: 3
 
 volumes:
   pgdata:
+  backups:

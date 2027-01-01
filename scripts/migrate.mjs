@@ -24,10 +24,14 @@ try {
   for (const file of files) {
     if (done.has(file)) continue;
     const body = await readFile(path.join(dir, file), "utf8");
-    await sql.begin(async (tx) => {
-      await tx.unsafe(body);
-      await tx`INSERT INTO schema_migrations (name) VALUES (${file})`;
-    });
+    await sql
+      .begin(async (tx) => {
+        await tx.unsafe(body);
+        await tx`INSERT INTO schema_migrations (name) VALUES (${file})`;
+      })
+      .catch((err) => {
+        throw new Error(`arquivo ${file}: ${err.message}`);
+      });
     console.log(`✓ ${file}`);
     count++;
   }

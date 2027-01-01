@@ -1,0 +1,15 @@
+# /etc/systemd/system/meu-acessor.service — o app usa restart on-failure, que não cobre reinício da VPS.
+[Unit]
+Description=Sobe o Meu Acessor no boot
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/docker/meu-acessor
+ExecStart=/usr/bin/docker compose up -d
+
+[Install]
+WantedBy=multi-user.target

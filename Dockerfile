@@ -1,10 +1,12 @@
+# A compilação acontece só aqui, na criação da imagem. O contêiner em produção nunca compila.
 # ---- build ----
-FROM oven/bun:1 AS build
+FROM node:22 AS build
 WORKDIR /app
+RUN npm i -g bun@1
 COPY package.json bun.lock bunfig.toml ./
 RUN bun install --frozen-lockfile
 COPY . .
-RUN bun run build
+RUN NODE_OPTIONS=--max-old-space-size=2048 bun run build
 
 # ---- runtime ----
 FROM node:22-slim
@@ -18,5 +20,5 @@ COPY --from=build /app/node_modules/postgres ./node_modules/postgres
 COPY package.json ./
 USER node
 EXPOSE 3000
-# Aplica migrações pendentes e sobe o servidor.
-CMD ["sh", "-c", "node scripts/migrate.mjs && node .output/server/index.mjs"]
+# Aplica migrações pendentes e sobe o servidor (exec: o servidor recebe o sinal de desligar).
+CMD ["sh", "-c", "node scripts/migrate.mjs && exec node .output/server/index.mjs"]

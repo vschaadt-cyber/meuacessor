@@ -39,11 +39,43 @@ bun run test                  # testes das regras de negócio
 
 ## Publicar na VPS
 
+O app roda com **imagem pronta**, marcada com o commit (`APP_TAG` no `.env`). O contêiner nunca baixa código nem compila.
+Pasta na VPS: `/docker/meu-acessor` (`docker-compose.yml`, `.env`, `atualizar.sh`). Nome do projeto: `meu-acessor`.
+
+- **Atualizar** (depois do push na `main` e do Actions verde): `sh /docker/meu-acessor/atualizar.sh`.
+  Se a VPS não tiver acesso ao ghcr (pacote privado), o script compila a imagem uma vez na própria VPS.
+- **Voltar versão:** `sh /docker/meu-acessor/atualizar.sh voltar`. Volta o app; migrações do banco não são desfeitas.
+- **Script novo:** `wget -O /docker/meu-acessor/atualizar.sh https://raw.githubusercontent.com/vschaadt-cyber/meuacessor/main/deploy/atualizar.sh`
+- **Ver o que aconteceu:** `docker compose ps` e `docker compose logs --tail 100 app`.
+- **Reinício da VPS:** o serviço `meu-acessor.service` (`deploy/meu-acessor.service`) roda `docker compose up -d` no boot.
+- **Se o app falhar:** tenta 5 vezes e para (`on-failure:5`). Corrija e rode `docker compose up -d`.
+
+**Nunca** use `docker compose down -v` nem `docker volume prune`: apagam o banco e os backups.
+
+## Backup e restauração
+
+O serviço `backup` grava um dump por dia no volume `meu-acessor_backups` (guarda 14 dias).
+
 ```bash
-git clone https://github.com/vschaadt-cyber/meuacessor && cd meuacessor
-cp .env.example .env          # preencha APP_DOMAIN, POSTGRES_PASSWORD, PIERRE_API_KEY...
-docker compose up -d --build  # sobe banco e app (já migra); o Traefik cuida do HTTPS
-docker compose exec app node scripts/create-user.mjs voce@email.com "Seu nome"
+cd /docker/meu-acessor
+docker compose exec backup ls -l /backups                                   # ver os arquivos
+docker compose exec backup pg_restore --list /backups/acessor-AAAA-MM-DD.dump   # validar
+
+# restaurar (substitui os dados atuais):
+docker compose stop app
+docker compose exec db pg_dump -U acessor -Fc -f /tmp/antes.dump acessor    # cópia de segurança
+docker compose cp db:/tmp/antes.dump ./antes-da-restauracao.dump
+docker compose exec backup pg_restore -h db -U acessor -d acessor --clean --if-exists --single-transaction /backups/acessor-AAAA-MM-DD.dump
+docker compose up -d
 ```
 
-Para atualizar: `git pull && docker compose up -d --build`. Os backups do banco ficam em `./backups`.
+## Primeira instalação
+
+```bash
+mkdir -p /docker/meu-acessor && cd /docker/meu-acessor
+wget https://raw.githubusercontent.com/vschaadt-cyber/meuacessor/main/deploy/atualizar.sh
+wget https://raw.githubusercontent.com/vschaadt-cyber/meuacessor/main/docker-compose.yml
+wget -O .env https://raw.githubusercontent.com/vschaadt-cyber/meuacessor/main/.env.example && chmod 600 .env
+# preencha o .env e rode:
+sh atualizar.sh
+```

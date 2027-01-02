@@ -13,13 +13,19 @@ mesmo pull request da mudança. Repositório público: nada de dados pessoais aq
 
 Navegação, Início e Movimentações refeitos para o iPhone.
 
-- **Estado:** em curso, sem branch no GitHub ainda.
-- **Navegação nova no celular:** Início, Movimentações, botão "+" (notinha, gasto, conta fixa, guardar, lembrete),
-  Contas e Mais (todas as telas). No Início, uma lista "Para resolver", com avisos e vencimentos.
-- **Arquivos reservados:** `nav.ts`, `AppShell.tsx`, `HomePage.tsx`, `BudgetPanel.tsx`, `StatementPage.tsx`,
-  `styles.css`, `__root.tsx` e a rota nova `/mais`. As outras frentes entregam rota ou componente próprio, e esta encaixa.
-- **Para encaixar:** da secretária, `/secretaria`, `/secretaria?novo=1` no "+" e `TodayCard` no Início. De finanças,
-  `/arrumar`, `CashOutlookCard` e o botão do aviso `cash_gap`, que leva a `/contas`.
+- **Estado:** pronto no [PR 9](https://github.com/vschaadt-cyber/meuacessor/pull/9), branch `claude/project-thread-2pu4zr`.
+  Testado em iPhone emulado com dados fictícios, não em aparelho real.
+- **Depende do Vitor:** ok para juntar na `main` e publicar.
+- **Navegação no celular:** Início, Movimentações, "+" (notinha, gasto ou entrada, conta fixa, guardar), Contas e Mais
+  (todas as telas). Menu em `nav.ts`; ações do "+" em `QuickAdd.tsx`.
+- **Início:** a lista "Para resolver" junta avisos, vencimentos e lançamentos a conferir. Aviso novo em `fin_notices`
+  aparece ali sozinho; o botão dele entra em `NoticeRow`, no `HomePage.tsx`.
+- **Arquivos reservados até o PR 9 entrar:** `nav.ts`, `AppShell.tsx`, `HomePage.tsx`, `BudgetPanel.tsx`, `StatementPage.tsx`,
+  `RecurringPage.tsx`, `MonthBillsPage.tsx`, `styles.css` e `__root.tsx`.
+- **Próximo passo, quando as outras frentes entrarem na `main`:** da secretária, `/secretaria` no menu, `/secretaria?novo=1`
+  no "+" e `TodayCard` no Início, logo depois de "Para resolver". De finanças, `/arrumar` no menu e no link "para conferir",
+  `CashOutlookCard` e o botão do aviso `cash_gap`, que leva a `/contas`.
+- **Ainda no visual antigo:** Cartões, Análises, Metas e Ajustes só receberam as cores novas.
 
 ## Finanças pessoais
 

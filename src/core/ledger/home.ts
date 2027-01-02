@@ -456,6 +456,8 @@ export function upcomingItems(
     if (e.superseded || !bankIds.has(e.account_id) || e.date <= today || e.date > until) continue;
     if (entity !== "all" && e.entity !== entity) continue;
     if (e.flow === "transfer" || e.flow === "investment") continue;
+    // Débito agendado da fatura que já está na lista.
+    if (e.flow === "card_payment" && out.some((o) => o.kind === "fatura" && cents(o.amount) === cents(e.amount))) continue;
     out.push({ date: e.date, description: entryDisplay(e).name, amount: e.amount, kind: "previsto", refId: e.id });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);

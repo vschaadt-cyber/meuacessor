@@ -29,6 +29,7 @@ import {
   type ReceiptRow,
 } from "../receipts.server";
 import type { Sql } from "../db.server";
+import { secretaryTools } from "./secretary-tools.server";
 
 /** Erro cuja mensagem pode ir para o Claude. */
 export class ToolError extends Error {}
@@ -786,6 +787,7 @@ export const TOOLS: Tool[] = [
     },
     ["favorecido", "valor"],
   ),
+  ...secretaryTools({ define, locked, ToolError }),
 ];
 
 export function toolList() {

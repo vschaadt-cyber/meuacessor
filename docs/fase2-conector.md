@@ -45,7 +45,7 @@ conector personalizado.
 
 | Leitura | Escrita |
 |---|---|
-| `resumo_do_mes`, `quanto_posso_gastar`, `gastos_por_categoria`, `contas_a_vencer`, `saldos`, `buscar_lancamentos`, `progresso_da_meta`, `notas_pendentes` | `lancar_gasto`, `registrar_nota`, `vincular_nota`, `corrigir_categoria`, `criar_lembrete`, `marcar_conta_paga`, `criar_rascunho_de_pagamento` |
+| `resumo_do_mes`, `quanto_posso_gastar`, `gastos_por_categoria`, `contas_a_vencer`, `saldos`, `buscar_lancamentos`, `progresso_da_meta`, `notas_pendentes`, `minha_agenda` | `lancar_gasto`, `registrar_nota`, `vincular_nota`, `corrigir_categoria`, `criar_lembrete`, `marcar_conta_paga`, `criar_rascunho_de_pagamento`, `anotar`, `atualizar_anotacao` |
 
 - `lancar_gasto` sem conta informada usa a conta manual **Dinheiro** (criada na primeira vez). É só
   para o que o banco não traz; cartão e conta conectados apareceriam duas vezes.
@@ -55,6 +55,7 @@ conector personalizado.
   Se houver mais de um lançamento possível, `vincular_nota` liga ao que você escolher.
 - `contas_a_vencer` mostra as atrasadas do mês atual e as dos próximos dias; atrasadas de meses
   anteriores ficam só no app.
+- `minha_agenda`, `anotar` e `atualizar_anotacao` são da secretária: veja `docs/secretaria.md`.
 - `marcar_conta_paga` apenas registra; desfaz-se na tela de contas.
 - O lembrete vira aviso no Início na data (ao abrir o app ou depois da sincronização diária).
 

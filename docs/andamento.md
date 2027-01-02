@@ -38,12 +38,16 @@ Dizer se o dinheiro cobre o que vence, arrumar os gastos sem categoria e sugerir
 
 ## Secretária
 
-Compromissos, pendências e recados, na tela `/secretaria` e no conector do Claude.
+Compromissos, pendências e recados, na tela `/secretaria` e no conector do Claude. Detalhes em [secretaria.md](secretaria.md).
 
-- **Estado:** [PR 7](https://github.com/vschaadt-cyber/meuacessor/pull/7) aberto, branch `claude/project-thread-0dk6oh`.
-  Detalhes em `docs/secretaria.md`, nessa branch.
+- **Estado:** código pronto, revisado e testado no [PR 7](https://github.com/vschaadt-cyber/meuacessor/pull/7), branch
+  `claude/project-thread-0dk6oh`. Migração `012`. Ainda não está no ar.
 - **Como funciona:** o app não fala com o WhatsApp nem envia nada. O Claude lê por outro conector e anota aqui.
-- **Falta:** juntar o PR 7, encaixar no menu (frente de design) e ensinar o Claude a ler o WhatsApp e anotar no app.
+- **Próximo passo:** o Vitor decidiu (02/01/2027) publicar a secretária só junto com o design novo. A frente de design
+  encaixa a tela no menu e o `TodayCard` no Início; não publicar o PR 7 sozinho.
+- **Depende do Vitor:** salvar no Claude a habilidade `secretaria-pessoal` (já proposta) e ligar o
+  conector do app em claude.ai ([passo a passo](fase2-conector.md)).
+- **Não testado:** Safari do iPhone. **Ideia seguinte:** resumo automático de manhã e à noite.
 
 ## Notinhas
 

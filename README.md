@@ -4,6 +4,9 @@ Controle financeiro pessoal e das empresas (Pessoal, Archer e Luminare): contas,
 faturas, gastos por categoria, receitas, contas do mês e recorrentes. Os dados bancários
 chegam pela [Pierre Finance](https://docs.pierre.finance) (Open Finance) ou por importação de fatura em PDF.
 
+Regras para agentes de código (Antigravity, Claude Code): [AGENTS.md](AGENTS.md). O que está feito, em curso e
+pendente: [docs/andamento.md](docs/andamento.md).
+
 ## Orçamento pessoal
 
 - **Início:** gasto pessoal do mês contra o limite (R$ 8.000), quanto dá para gastar por dia, previsão de fechamento,

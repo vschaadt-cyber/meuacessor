@@ -95,3 +95,4 @@ restauração estão no [README](README.md).
 | Google Agenda e Drive | [docs/fase3-google.md](docs/fase3-google.md) |
 | Sicoob direto (ainda sem código) | [docs/fase4-sicoob.md](docs/fase4-sicoob.md) |
 | Notinhas e login no iPhone | [docs/notinhas.md](docs/notinhas.md) |
+| Secretária (compromissos, pendências, recados) | [docs/secretaria.md](docs/secretaria.md) |

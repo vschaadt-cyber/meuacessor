@@ -27,6 +27,7 @@ import { Route as AuthenticatedRecorrentesRouteImport } from './routes/_authenti
 import { Route as AuthenticatedRegrasRouteImport } from './routes/_authenticated/regras'
 import { Route as AuthenticatedResumoRouteImport } from './routes/_authenticated/resumo'
 import { Route as AuthenticatedSaldosRouteImport } from './routes/_authenticated/saldos'
+import { Route as AuthenticatedSecretariaRouteImport } from './routes/_authenticated/secretaria'
 import { Route as AuthGoogleIndexRouteImport } from './routes/auth/google/index'
 import { Route as AuthGoogleAgendaRouteImport } from './routes/auth/google/agenda'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth/google/callback'
@@ -121,6 +122,11 @@ const AuthenticatedSaldosRoute = AuthenticatedSaldosRouteImport.update({
   path: '/saldos',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSecretariaRoute = AuthenticatedSecretariaRouteImport.update({
+  id: '/secretaria',
+  path: '/secretaria',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthGoogleIndexRoute = AuthGoogleIndexRouteImport.update({
   id: '/auth/google/',
   path: '/auth/google/',
@@ -155,6 +161,7 @@ export interface FileRoutesByFullPath {
   '/regras': typeof AuthenticatedRegrasRoute
   '/resumo': typeof AuthenticatedResumoRoute
   '/saldos': typeof AuthenticatedSaldosRoute
+  '/secretaria': typeof AuthenticatedSecretariaRoute
   '/auth/google/agenda': typeof AuthGoogleAgendaRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
   '/auth/google/': typeof AuthGoogleIndexRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/regras': typeof AuthenticatedRegrasRoute
   '/resumo': typeof AuthenticatedResumoRoute
   '/saldos': typeof AuthenticatedSaldosRoute
+  '/secretaria': typeof AuthenticatedSecretariaRoute
   '/': typeof AuthenticatedIndexRoute
   '/auth/google/agenda': typeof AuthGoogleAgendaRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -200,6 +208,7 @@ export interface FileRoutesById {
   '/_authenticated/regras': typeof AuthenticatedRegrasRoute
   '/_authenticated/resumo': typeof AuthenticatedResumoRoute
   '/_authenticated/saldos': typeof AuthenticatedSaldosRoute
+  '/_authenticated/secretaria': typeof AuthenticatedSecretariaRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/auth/google/agenda': typeof AuthGoogleAgendaRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/regras'
     | '/resumo'
     | '/saldos'
+    | '/secretaria'
     | '/auth/google/agenda'
     | '/auth/google/callback'
     | '/auth/google/'
@@ -246,6 +256,7 @@ export interface FileRouteTypes {
     | '/regras'
     | '/resumo'
     | '/saldos'
+    | '/secretaria'
     | '/'
     | '/auth/google/agenda'
     | '/auth/google/callback'
@@ -269,6 +280,7 @@ export interface FileRouteTypes {
     | '/_authenticated/regras'
     | '/_authenticated/resumo'
     | '/_authenticated/saldos'
+    | '/_authenticated/secretaria'
     | '/_authenticated/'
     | '/auth/google/agenda'
     | '/auth/google/callback'
@@ -411,6 +423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSaldosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/secretaria': {
+      id: '/_authenticated/secretaria'
+      path: '/secretaria'
+      fullPath: '/secretaria'
+      preLoaderRoute: typeof AuthenticatedSecretariaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/auth/google/': {
       id: '/auth/google/'
       path: '/auth/google'
@@ -451,6 +470,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRegrasRoute: typeof AuthenticatedRegrasRoute
   AuthenticatedResumoRoute: typeof AuthenticatedResumoRoute
   AuthenticatedSaldosRoute: typeof AuthenticatedSaldosRoute
+  AuthenticatedSecretariaRoute: typeof AuthenticatedSecretariaRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
@@ -470,6 +490,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRegrasRoute: AuthenticatedRegrasRoute,
   AuthenticatedResumoRoute: AuthenticatedResumoRoute,
   AuthenticatedSaldosRoute: AuthenticatedSaldosRoute,
+  AuthenticatedSecretariaRoute: AuthenticatedSecretariaRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 

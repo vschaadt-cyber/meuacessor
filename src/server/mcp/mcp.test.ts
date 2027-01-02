@@ -607,11 +607,82 @@ describe.skipIf(!url)("conector MCP (com banco)", () => {
     });
   });
 
+  it("secretária: anota sem repetir, remarca, conclui e não traz de volta o descartado", async () => {
+    const { access } = await connect();
+    const today = todayLocal();
+    const agenda = async () =>
+      (await tool(access, "minha_agenda")).data.itens as any[];
+    const msg = "11111111-1111-4111-8111-111111111111";
+    const add = (itens: object[]) => tool(access, "anotar", { itens });
+
+    const first = await add([
+      { tipo: "compromisso", titulo: "Dentista", data: today, hora: "14:30" },
+      {
+        tipo: "recado",
+        titulo: "Responder sobre a escala, CPF 123.456.789-09",
+        pessoa: "Fulana",
+        mensagem_whatsapp: msg,
+      },
+    ]);
+    expect(first.error).toBe(false);
+    const again = await add([
+      { tipo: "compromisso", titulo: "dentista", data: today, hora: "14:30" },
+      { tipo: "pendencia", titulo: "Outro texto", mensagem_whatsapp: msg },
+    ]);
+    expect(again.data.itens.map((i: any) => i.situacao)).toEqual([
+      "já existia",
+      "já existia",
+    ]);
+
+    let list = await agenda();
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ titulo: "Dentista", hora: "14:30", quando: "hoje" });
+    expect(list[1]).toMatchObject({ origem: "whatsapp", area: "pessoal" });
+    expect(JSON.stringify(list)).not.toContain("123.456");
+
+    // Um item inválido não deixa nada pela metade.
+    const bad = await add([
+      { tipo: "pendencia", titulo: "Não pode ficar" },
+      { tipo: "compromisso", titulo: "Sem data" },
+    ]);
+    expect(bad.error).toBe(true);
+    expect(await agenda()).toHaveLength(2);
+
+    const recado = list[1].ref;
+    expect(
+      (await tool(access, "atualizar_anotacao", { ref: recado, data: today, hora: "09:00" })).error,
+    ).toBe(false);
+    expect((await agenda())[0]).toMatchObject({ ref: recado, hora: "09:00" });
+    // Tirar a data tira a hora; compromisso não pode ficar sem data.
+    await tool(access, "atualizar_anotacao", { ref: recado, data: null });
+    expect((await agenda()).find((i) => i.ref === recado)).toMatchObject({ data: null, hora: null });
+    expect(
+      (await tool(access, "atualizar_anotacao", { ref: list[0].ref, data: null })).error,
+    ).toBe(true);
+
+    await tool(access, "atualizar_anotacao", { ref: recado, situacao: "descartado" });
+    await add([{ tipo: "recado", titulo: "De novo", mensagem_whatsapp: msg }]);
+    list = await agenda();
+    expect(list.map((i) => i.titulo)).toEqual(["Dentista"]);
+
+    // Compromisso que passou sai da lista; anotação de outra pessoa não pode ser mexida.
+    await sql`UPDATE life_items SET due_on = ${today}::date - 1 WHERE kind = 'compromisso'`;
+    expect(await agenda()).toEqual([]);
+    const [other] = await sql`
+      INSERT INTO users (email, password_hash, created_at) VALUES ('outra@example.com', 'x', now() + interval '1 day') RETURNING id`;
+    const [theirs] = await sql`
+      INSERT INTO life_items (user_id, kind, title) VALUES (${other.id}, 'pendencia', 'Da outra') RETURNING id`;
+    expect(
+      (await tool(access, "atualizar_anotacao", { ref: theirs.id, situacao: "feito" })).error,
+    ).toBe(true);
+    expect(await agenda()).toEqual([]);
+  });
+
   it("ferramentas: ler, escrever, sem vazar dados e sem executar pagamento", async () => {
     const { access } = await connect();
     const list = (await (await rpc(access, "tools/list")).json()) as any;
     const names = list.result.tools.map((t: any) => t.name) as string[];
-    expect(names).toHaveLength(15);
+    expect(names).toHaveLength(18);
     expect(names.filter((n) => /aprov|execut|transfer|^pagar/.test(n))).toEqual(
       [],
     );

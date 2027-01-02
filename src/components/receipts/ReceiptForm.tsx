@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ExternalLink } from "lucide-react";
+import { ClipboardPaste, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,12 +18,14 @@ import { ENTITIES, ENTITY_IDS } from "@/core/entities";
 import { fmtBRL } from "@/core/format";
 import type { EntityId } from "@/core/ledger/types";
 import type { Payment } from "@/core/receipts/match";
+import { parseAccessKey } from "@/core/receipts/nfce";
+import { parseOfficialText } from "@/core/receipts/official";
 import { saveReceipt } from "@/functions/receipts.functions";
 import type { PreparedReceipt } from "@/server/receipt-read.server";
 
 // 16px no celular: menor que isso o iPhone dá zoom ao tocar no campo.
 const INPUT =
-  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-base sm:text-sm";
+  "h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-base sm:text-sm";
 
 const DONE: Record<string, string> = {
   ligada: "Notinha ligada ao lançamento do banco",
@@ -51,13 +53,56 @@ export function ReceiptForm({
 }) {
   const saveFn = useServerFn(saveReceipt);
   const [merchant, setMerchant] = useState(data.merchant ?? "");
-  const [date, setDate] = useState(data.issued_on ?? todayLocal());
+  // O QR code traz o mês da nota, não o dia: só sugere hoje se for deste mês.
+  const known = data.key ? parseAccessKey(data.key) : null;
+  const month = known?.month ?? null;
+  const [date, setDate] = useState(
+    data.issued_on ??
+      (!month || todayLocal().startsWith(month) ? todayLocal() : ""),
+  );
+  const [items, setItems] = useState(data.items);
+  const [key, setKey] = useState(data.key);
+  const [pasting, setPasting] = useState(false);
   const [total, setTotal] = useState(
     data.total ? data.total.toFixed(2).replace(".", ",") : "",
   );
   const [payment, setPayment] = useState<Payment | "">(data.payment ?? "");
   const [category, setCategory] = useState(data.category ?? "");
   const [entity, setEntity] = useState(data.entity ?? "");
+
+  function fill(text: string): boolean {
+    const r = parseOfficialText(text);
+    if (!r) {
+      toast.error("Esse texto não parece ser da nota. Copie a página inteira.");
+      return false;
+    }
+    if (
+      known &&
+      ((r.key && r.key !== known.key) || (r.cnpj && r.cnpj !== known.cnpj))
+    ) {
+      toast.error("O texto copiado é de outra nota.");
+      return false;
+    }
+    if (r.merchant && !merchant) setMerchant(r.merchant);
+    if (r.total) setTotal(r.total.toFixed(2).replace(".", ","));
+    if (r.payment) setPayment(r.payment);
+    if (r.issued_on) setDate(r.issued_on);
+    if (r.key) setKey(r.key);
+    if (r.items.length) setItems(r.items);
+    setPasting(false);
+    toast.success("Dados da nota preenchidos");
+    return true;
+  }
+
+  async function paste() {
+    let text = "";
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      /* sem permissão: cola no campo */
+    }
+    if (!text.trim() || !fill(text)) setPasting(true);
+  }
 
   const value = parseMoney(total);
   const valid =
@@ -71,14 +116,14 @@ export function ReceiptForm({
     mutationFn: () =>
       saveFn({
         data: {
-          key: data.key,
+          key,
           merchant: merchant.trim(),
           issued_on: date,
           total: value,
           payment: payment as Payment,
           category: category || null,
           entity: (entity || null) as EntityId | null,
-          items: data.items,
+          items,
         },
       }),
     onSuccess: (r) => {
@@ -106,6 +151,36 @@ export function ReceiptForm({
             if (valid && !save.isPending) save.mutate();
           }}
         >
+          {data.officialUrl && (
+            <div className="space-y-2 rounded-lg bg-slate-50 p-3">
+              <p className="text-xs text-slate-600">
+                Para não digitar: abra a nota, toque em “Informações da Nota”,
+                copie o texto da página e volte para colar.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <a href={data.officialUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink className="mr-1.5 h-4 w-4" /> Abrir nota
+                  </a>
+                </Button>
+                <Button type="button" size="sm" onClick={() => void paste()}>
+                  <ClipboardPaste className="mr-1.5 h-4 w-4" /> Colar dados
+                </Button>
+              </div>
+              {pasting && (
+                <textarea
+                  aria-label="Cole aqui o texto da nota"
+                  placeholder="Cole aqui o texto da nota"
+                  rows={3}
+                  className={`${INPUT} h-auto py-2`}
+                  onPaste={(e) => {
+                    e.preventDefault();
+                    fill(e.clipboardData.getData("text"));
+                  }}
+                />
+              )}
+            </div>
+          )}
           <Field label="Loja">
             <input
               value={merchant}
@@ -130,8 +205,13 @@ export function ReceiptForm({
                 value={date}
                 max={todayLocal()}
                 onChange={(e) => setDate(e.target.value)}
-                className={INPUT}
+                className={`${INPUT} block appearance-none text-left`}
               />
+              {!date && month && (
+                <span className="block text-xs text-amber-700">
+                  Nota de {month.slice(5)}/{month.slice(0, 4)}: escolha o dia
+                </span>
+              )}
             </Field>
           </div>
           <Field label="Pagamento">
@@ -173,9 +253,9 @@ export function ReceiptForm({
               </select>
             </Field>
           </div>
-          {data.items.length > 0 && (
+          {items.length > 0 && (
             <ul className="space-y-1 rounded-lg bg-slate-50 p-3">
-              {data.items.map((i, n) => (
+              {items.map((i, n) => (
                 <li key={n} className="flex justify-between gap-3 text-xs">
                   <span className="text-slate-700">{i.descricao}</span>
                   <span className="shrink-0 tabular-nums">
@@ -184,17 +264,6 @@ export function ReceiptForm({
                 </li>
               ))}
             </ul>
-          )}
-          {data.officialUrl && (
-            <a
-              href={data.officialUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 underline"
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> Ver a nota no site da
-              Receita
-            </a>
           )}
           <DialogFooter>
             <Button type="submit" disabled={!valid || save.isPending}>

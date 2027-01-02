@@ -9,7 +9,7 @@ export function MorePage() {
   const navigate = useNavigate();
   const doLogout = useServerFn(logout);
   // O que não tem lugar na barra vem primeiro; o resto fica junto para ser achado pelo nome.
-  const order = ["cartoes", "analises", "planejamento", "movimentacoes"];
+  const order = ["secretaria", "cartoes", "analises", "planejamento", "movimentacoes"];
   const sections = [...order.flatMap((k) => SECTIONS.filter((s) => s.key === k)), SETTINGS];
 
   return (

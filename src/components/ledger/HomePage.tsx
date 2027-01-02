@@ -5,9 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  CalendarCheck,
   ChevronDown,
   ChevronRight,
+  ConciergeBell,
   CreditCard,
   ReceiptText,
   RefreshCw,
@@ -23,9 +23,13 @@ import { Button } from "@/components/ui/button";
 import { Ceilings, SavingsCard, SyncWarning } from "@/components/budget/BudgetPanel";
 import { SaveDialog } from "@/components/budget/SaveDialog";
 import { LoadError } from "@/components/budget/shared";
+import { Block } from "@/components/dashboard/Block";
+import { TodayCard } from "@/components/secretary/TodayCard";
 import { EntityFilter, type EntityValue } from "./EntityFilter";
 import { currentMonth, monthOf, useLedger } from "@/hooks/useLedger";
 import { useBudgetMutations, useBudgetOverview } from "@/hooks/useBudget";
+import { useReviewGroups } from "@/hooks/useFinanceHelper";
+import { useLifeItems } from "@/hooks/useSecretary";
 import { todayISO } from "@/core/ledger/spending";
 import { fmtBRL } from "@/core/format";
 import {
@@ -79,7 +83,7 @@ function greeting() {
 
 /**
  * Início: quanto dá para gastar, o que pede uma ação e onde está o dinheiro.
- * Cartão novo de outra área (ex.: compromissos) entra como componente próprio logo depois de <ToDo />.
+ * Novidade de outra área entra como componente próprio, junto de <TodayCard /> (secretária).
  */
 export function HomePage() {
   const { data, isLoading, isError, refetch } = useLedger();
@@ -166,16 +170,19 @@ export function HomePage() {
       <Shortcuts />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <ToDo
-          loading={isLoading || budget.isLoading || loadingBills}
-          notices={overview?.notices ?? []}
-          overdue={monthBills.filter((b) => !b.paid && b.due_date && b.due_date < today)}
-          upcoming={upcoming}
-          reviewCount={reviewCount}
-          month={month}
-          today={today}
-          onSave={() => setSaving(true)}
-        />
+        <div className="space-y-6">
+          <TodayCard />
+          <ToDo
+            loading={isLoading || budget.isLoading || loadingBills}
+            notices={overview?.notices ?? []}
+            overdue={monthBills.filter((b) => !b.paid && b.due_date && b.due_date < today)}
+            upcoming={upcoming}
+            reviewCount={reviewCount}
+            month={month}
+            today={today}
+            onSave={() => setSaving(true)}
+          />
+        </div>
 
         <div className="space-y-6">
           {cards.length > 0 && (
@@ -291,7 +298,10 @@ function Hero({
           <div className="relative py-1.5">
             <div className="h-2.5 overflow-hidden rounded-full bg-white/15">
               <div
-                className={cn("h-full rounded-full", s.usedPct > 100 ? "bg-rose-400" : s.usedPct > pace ? "bg-amber-300" : "bg-emerald-300")}
+                className={cn(
+                  "h-full rounded-full",
+                  s.usedPct > 100 ? "bg-rose-400" : s.usedPct > pace ? "bg-amber-300" : "bg-emerald-300",
+                )}
                 style={{ width: `${Math.min(100, Math.max(1.5, s.usedPct))}%` }}
               />
             </div>
@@ -329,7 +339,7 @@ function Hero({
 function Shortcuts() {
   const items = [
     { to: "/notas", label: "Notinhas", icon: ReceiptText },
-    { to: "/contas", label: "Contas", icon: CalendarCheck },
+    { to: "/secretaria", label: "Secretária", icon: ConciergeBell },
     { to: "/cartoes", label: "Cartões", icon: CreditCard },
     { to: "/metas", label: "Metas", icon: Target },
   ] as const;
@@ -350,7 +360,7 @@ function Shortcuts() {
 /** Tudo o que espera uma ação do dono, em uma lista só: avisos, contas e lançamentos a conferir. */
 function ToDo({
   loading,
-  notices,
+  notices: allNotices,
   overdue,
   upcoming,
   reviewCount,
@@ -371,6 +381,11 @@ function ToDo({
   const billPaidFn = useServerFn(setBillPaid);
   const recPaidFn = useServerFn(setRecurringPaid);
   const [all, setAll] = useState(false);
+  const review = useReviewGroups();
+  // O lembrete de hoje já está em "Seu dia": não repete como aviso.
+  const life = useLifeItems().data ?? [];
+  const notices = allNotices.filter((n) => !life.some((i) => n.dedupe_key === `reminder:${i.id}`));
+  const toSort = (review.data ?? []).reduce((n, g) => n + g.count, 0);
 
   const pay = useMutation({
     mutationFn: ({ kind, refId, date, paid }: { kind: string; refId: string; date: string; paid: boolean }) =>
@@ -404,9 +419,10 @@ function ToDo({
   // Só as contas têm limite: aviso nunca fica escondido atrás de "Mostrar mais".
   const LIMIT = 5;
   const shownBills = all ? bills : bills.slice(0, LIMIT);
-  const nothing = bills.length + notices.length + reviewCount === 0;
-  const urgent = notices.filter((n) => n.kind === "sync_failed");
-  const others = notices.filter((n) => n.kind !== "sync_failed");
+  const nothing = bills.length + notices.length + toSort + reviewCount === 0;
+  const isUrgent = (n: BudgetNotice) => n.kind === "sync_failed" || n.kind === "cash_gap";
+  const urgent = notices.filter(isUrgent);
+  const others = notices.filter((n) => !isUrgent(n));
   const rows: ReactNode[] = [
     ...urgent.map((n) => <NoticeRow key={n.id} notice={n} onSave={onSave} />),
     ...shownBills.map((b) => (
@@ -451,7 +467,21 @@ function ToDo({
         ]
       : []),
     ...others.map((n) => <NoticeRow key={n.id} notice={n} onSave={onSave} />),
-    ...(reviewCount > 0
+    ...(toSort > 0
+      ? [
+          <li key="sort">
+            <Link to="/arrumar" className="flex min-h-16 items-center gap-3 px-4 py-2">
+              <Tags className="h-5 w-5 shrink-0 text-slate-500" />
+              <span className="min-w-0 flex-1 text-base text-slate-900">
+                {toSort === 1 ? "1 gasto para arrumar" : `${toSort} gastos para arrumar`}
+              </span>
+              <ChevronRight className="h-4 w-4 text-slate-400" />
+            </Link>
+          </li>,
+        ]
+      : []),
+    // Empresas e entradas não passam por "Arrumar gastos": só aparecem quando ele está em dia.
+    ...(toSort === 0 && reviewCount > 0
       ? [
           <li key="review">
             <Link
@@ -503,6 +533,11 @@ function NoticeRow({ notice: n, onSave }: { notice: BudgetNotice; onSave: () => 
               <Link to="/fechamento" search={{ mes: n.dedupe_key.slice("close:".length) }}>
                 Ver fechamento
               </Link>
+            </Button>
+          )}
+          {n.kind === "cash_gap" && (
+            <Button asChild variant="outline" className={action}>
+              <Link to="/contas">Ver contas</Link>
             </Button>
           )}
           {n.kind === "google_failed" && (
@@ -574,20 +609,6 @@ function CardRow({ card: c }: { card: CardSummary }) {
   );
 }
 
-function Block({ title, to, action, children }: { title: string; to: string; action: string; children: ReactNode }) {
-  return (
-    <section>
-      <div className="flex items-center justify-between gap-2 px-1">
-        <h2 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h2>
-        <Link to={to} className="inline-flex h-11 items-center text-sm font-medium text-slate-600">
-          {action}
-        </Link>
-      </div>
-      <ul className="divide-y divide-slate-100 rounded-2xl bg-white">{children}</ul>
-    </section>
-  );
-}
-
 /** Fluxo e Pix do mês: fica fechado para o Início caber em poucas telas. */
 function MonthDetails({ month, today, upcoming }: { month: string; today: string; upcoming: UpcomingItem[] }) {
   const [open, setOpen] = useState(false);
@@ -625,95 +646,119 @@ function MonthDetailsBody({ month, today, upcoming }: { month: string; today: st
     [data.entries, data.accounts, month, today, upcoming],
   );
   return (
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5">
-        {/* Fluxo do mês */}
-        <Card className="lg:col-span-3">
-          <h2 className="text-base font-semibold text-slate-900">Fluxo do mês</h2>
-          <p className="text-xs text-slate-500">Quanto entrou menos quanto saiu das contas, somado dia a dia. Tracejado é o previsto.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat label="Saldo hoje" value={flow.current} />
-            <Stat label="Recebido" value={flow.received} tone="in" />
-            <Stat label="Pago" value={flow.paid} tone="out" />
-            <Stat label="Saldo previsto no fim" value={flow.projectedEnd} strong />
-          </div>
-          <div className="mt-3 h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={flow.series} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="realizedFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0d3540" stopOpacity={0.18} />
-                    <stop offset="100%" stopColor="#0d3540" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <XAxis dataKey="day" tickLine={false} axisLine={false} fontSize={11} interval={4} />
-                <YAxis
-                  tickFormatter={(v: number) => (Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v)))}
-                  tickLine={false}
-                  axisLine={false}
-                  fontSize={11}
-                  width={36}
-                />
-                <ReferenceLine y={0} stroke="#d3dfe0" />
-                <Tooltip
-                  formatter={(v: number | string, name) => [fmtBRL(Number(v)), name === "realized" ? "Resultado" : "Previsto"]}
-                  labelFormatter={(d) => `Dia ${d}`}
-                />
-                <Area type="monotone" dataKey="realized" stroke="#0d3540" strokeWidth={2} fill="url(#realizedFill)" connectNulls={false} isAnimationActive={false} />
-                <Line type="monotone" dataKey="projected" stroke="#4d6a71" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} isAnimationActive={false} />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          {(flow.upcomingOut > 0 || flow.upcomingIn > 0) && (
-            <p className="mt-2 text-xs text-slate-500">
-              Até o fim do mês ainda {flow.upcomingOut > 0 && <>saem {fmtBRL(flow.upcomingOut)}</>}
-              {flow.upcomingOut > 0 && flow.upcomingIn > 0 && " e "}
-              {flow.upcomingIn > 0 && <>entram {fmtBRL(flow.upcomingIn)}</>}, se nada mudar.
-            </p>
-          )}
-        </Card>
+    <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5">
+      {/* Fluxo do mês */}
+      <Card className="lg:col-span-3">
+        <h2 className="text-base font-semibold text-slate-900">Fluxo do mês</h2>
+        <p className="text-xs text-slate-500">
+          Quanto entrou menos quanto saiu das contas, somado dia a dia. Tracejado é o previsto.
+        </p>
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="Saldo hoje" value={flow.current} />
+          <Stat label="Recebido" value={flow.received} tone="in" />
+          <Stat label="Pago" value={flow.paid} tone="out" />
+          <Stat label="Saldo previsto no fim" value={flow.projectedEnd} strong />
+        </div>
+        <div className="mt-3 h-44 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={flow.series} margin={{ top: 6, right: 6, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id="realizedFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0d3540" stopOpacity={0.18} />
+                  <stop offset="100%" stopColor="#0d3540" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="day" tickLine={false} axisLine={false} fontSize={11} interval={4} />
+              <YAxis
+                tickFormatter={(v: number) =>
+                  Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(Math.round(v))
+                }
+                tickLine={false}
+                axisLine={false}
+                fontSize={11}
+                width={36}
+              />
+              <ReferenceLine y={0} stroke="#d3dfe0" />
+              <Tooltip
+                formatter={(v: number | string, name) => [
+                  fmtBRL(Number(v)),
+                  name === "realized" ? "Resultado" : "Previsto",
+                ]}
+                labelFormatter={(d) => `Dia ${d}`}
+              />
+              <Area
+                type="monotone"
+                dataKey="realized"
+                stroke="#0d3540"
+                strokeWidth={2}
+                fill="url(#realizedFill)"
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="projected"
+                stroke="#4d6a71"
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                connectNulls={false}
+                isAnimationActive={false}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+        {(flow.upcomingOut > 0 || flow.upcomingIn > 0) && (
+          <p className="mt-2 text-xs text-slate-500">
+            Até o fim do mês ainda {flow.upcomingOut > 0 && <>saem {fmtBRL(flow.upcomingOut)}</>}
+            {flow.upcomingOut > 0 && flow.upcomingIn > 0 && " e "}
+            {flow.upcomingIn > 0 && <>entram {fmtBRL(flow.upcomingIn)}</>}, se nada mudar.
+          </p>
+        )}
+      </Card>
 
-        {/* Pix */}
-        <Card className="lg:col-span-2">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-            <Zap className="h-4 w-4 text-teal-500" /> Pix do mês
-          </h2>
-          <p className="text-xs text-slate-500">Sem contar transferências entre suas contas.</p>
-          <EntityFilter value={entity} onChange={setEntity} className="mt-3" />
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-emerald-50 p-3">
-              <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                <ArrowDownLeft className="h-3.5 w-3.5" /> Recebido
-              </p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-700">{fmtBRL(pix.received)}</p>
-              <p className="text-[11px] text-emerald-700/70">{pix.receivedCount} Pix</p>
-            </div>
-            <div className="rounded-xl bg-rose-50 p-3">
-              <p className="flex items-center gap-1 text-[11px] font-medium text-rose-700">
-                <ArrowUpRight className="h-3.5 w-3.5" /> Enviado
-              </p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-700">{fmtBRL(pix.sent)}</p>
-              <p className="text-[11px] text-rose-700/70">{pix.sentCount} Pix</p>
-            </div>
+      {/* Pix */}
+      <Card className="lg:col-span-2">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <Zap className="h-4 w-4 text-teal-500" /> Pix do mês
+        </h2>
+        <p className="text-xs text-slate-500">Sem contar transferências entre suas contas.</p>
+        <EntityFilter value={entity} onChange={setEntity} className="mt-3" />
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-emerald-50 p-3">
+            <p className="flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+              <ArrowDownLeft className="h-3.5 w-3.5" /> Recebido
+            </p>
+            <p className="mt-0.5 text-lg font-semibold tabular-nums text-emerald-700">{fmtBRL(pix.received)}</p>
+            <p className="text-[11px] text-emerald-700/70">{pix.receivedCount} Pix</p>
           </div>
-          {pix.topSent.length > 0 && (
-            <>
-              <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Para quem mais foi</p>
-              <ul className="mt-1 divide-y divide-slate-100">
-                {pix.topSent.slice(0, 4).map((c) => (
-                  <li key={c.name} className="flex items-center justify-between gap-2 py-2 text-sm">
-                    <span className="min-w-0 truncate text-slate-700">
-                      {c.name}
-                      {c.count > 1 && <span className="ml-1 text-xs text-slate-400">· {c.count}x</span>}
-                    </span>
-                    <span className="shrink-0 tabular-nums text-slate-900">{fmtBRL(c.total)}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {pix.rows.length === 0 && <p className="mt-3 text-sm text-slate-500">Nenhum Pix neste mês.</p>}
-        </Card>
-      </div>
+          <div className="rounded-xl bg-rose-50 p-3">
+            <p className="flex items-center gap-1 text-[11px] font-medium text-rose-700">
+              <ArrowUpRight className="h-3.5 w-3.5" /> Enviado
+            </p>
+            <p className="mt-0.5 text-lg font-semibold tabular-nums text-rose-700">{fmtBRL(pix.sent)}</p>
+            <p className="text-[11px] text-rose-700/70">{pix.sentCount} Pix</p>
+          </div>
+        </div>
+        {pix.topSent.length > 0 && (
+          <>
+            <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Para quem mais foi</p>
+            <ul className="mt-1 divide-y divide-slate-100">
+              {pix.topSent.slice(0, 4).map((c) => (
+                <li key={c.name} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <span className="min-w-0 truncate text-slate-700">
+                    {c.name}
+                    {c.count > 1 && <span className="ml-1 text-xs text-slate-400">· {c.count}x</span>}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-slate-900">{fmtBRL(c.total)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {pix.rows.length === 0 && <p className="mt-3 text-sm text-slate-500">Nenhum Pix neste mês.</p>}
+      </Card>
+    </div>
   );
 }
 

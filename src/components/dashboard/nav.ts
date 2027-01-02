@@ -1,6 +1,7 @@
 import {
   Home,
   ArrowLeftRight,
+  ConciergeBell,
   CreditCard,
   CalendarCheck,
   BarChart3,
@@ -41,7 +42,14 @@ export const SECTIONS: Section[] = [
     pages: [
       { to: "/extrato", title: "Extrato", subtitle: "Tudo o que entrou e saiu das contas e cartões" },
       { to: "/notas", title: "Notinhas", subtitle: "Registrar a nota e ligar ao gasto do cartão" },
+      { to: "/arrumar", title: "Arrumar gastos", subtitle: "Dizer no que foi cada gasto, tudo de uma vez" },
     ],
+  },
+  {
+    key: "secretaria",
+    title: "Secretária",
+    icon: ConciergeBell,
+    pages: [{ to: "/secretaria", title: "Secretária", subtitle: "Compromissos, pendências e recados" }],
   },
   {
     key: "cartoes",

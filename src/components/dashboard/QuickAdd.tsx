@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { PiggyBank, Plus, ReceiptText, Repeat, Wallet } from "lucide-react";
+import { CalendarPlus, PiggyBank, Plus, ReceiptText, Repeat, Wallet } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { NewEntryDialog } from "@/components/ledger/NewEntryDialog";
 import { SaveDialog } from "@/components/budget/SaveDialog";
@@ -13,9 +13,30 @@ export function QuickAdd() {
   const navigate = useNavigate();
 
   const actions = [
-    { icon: ReceiptText, label: "Registrar notinha", hint: "Pela nota fiscal, ligada ao cartão", run: () => navigate({ to: "/notas" }) },
-    { icon: Wallet, label: "Lançar gasto ou entrada", hint: "O que o banco não mostra, como dinheiro", run: () => setForm("entry") },
-    { icon: Repeat, label: "Nova conta fixa", hint: "Aluguel, academia, internet", run: () => navigate({ to: "/recorrentes", search: { novo: 1 } }) },
+    {
+      icon: ReceiptText,
+      label: "Registrar notinha",
+      hint: "Pela nota fiscal, ligada ao cartão",
+      run: () => navigate({ to: "/notas" }),
+    },
+    {
+      icon: Wallet,
+      label: "Lançar gasto ou entrada",
+      hint: "O que o banco não mostra, como dinheiro",
+      run: () => setForm("entry"),
+    },
+    {
+      icon: CalendarPlus,
+      label: "Anotar compromisso ou recado",
+      hint: "Com dia e hora, se tiver",
+      run: () => navigate({ to: "/secretaria", search: { novo: 1 } }),
+    },
+    {
+      icon: Repeat,
+      label: "Nova conta fixa",
+      hint: "Aluguel, academia, internet",
+      run: () => navigate({ to: "/recorrentes", search: { novo: 1 } }),
+    },
     { icon: PiggyBank, label: "Guardei dinheiro", hint: "Conta para a meta do mês", run: () => setForm("saving") },
   ];
 

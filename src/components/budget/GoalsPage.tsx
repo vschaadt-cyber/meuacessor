@@ -19,6 +19,7 @@ import { displayAccountName } from "@/core/ledger/cash";
 import { fmtBRL } from "@/core/format";
 import { cn } from "@/lib/utils";
 import { SaveDialog } from "./SaveDialog";
+import { SuggestedCeilings } from "./SuggestedCeilings";
 import { dayMonth, LoadError, Loading, moneyText, parseMoney } from "./shared";
 import { lastMonths } from "./months";
 
@@ -37,6 +38,7 @@ export function GoalsPage() {
         <SettingsForm settings={settings.data} />
       )}
       <Savings />
+      <SuggestedCeilings />
       <CategoryCeilings />
       <Accounts />
     </div>

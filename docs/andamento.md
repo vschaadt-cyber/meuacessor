@@ -29,11 +29,18 @@ Navegação, Início e Movimentações refeitos para o iPhone.
 
 ## Finanças pessoais
 
-- **Estado:** em teste e revisão, sem branch no GitHub ainda.
-- **Entrega:** aviso de falta de dinheiro (o que vence contra o que há em conta), tela `/arrumar` para classificar de uma
-  vez os gastos sem categoria, sugestão de tetos em Metas e correção de pagamento de fatura contado como gasto.
-- **Migração `013`:** troca a lista fixa de tipos de `fin_notices.kind` por uma checagem aberta.
-- **Próximo passo:** terminar a revisão e abrir o pull request.
+Dizer se o dinheiro cobre o que vence, arrumar os gastos sem categoria e sugerir tetos.
+
+- **Estado:** pull request aberto, branch `claude/project-thread-duigpg`. Ainda fora do ar.
+- **Falta de dinheiro:** `CashOutlookCard`, no topo de `/contas`, e o aviso `cash_gap` nos 10 dias antes da falta. Conta
+  em `src/core/ledger/outlook.ts`; dados em `src/server/outlook.server.ts`. Só contas pessoais, 27 dias à frente.
+- **Arrumar gastos:** `/arrumar` junta por pessoa ou loja o que está sem categoria. Uma escolha vale para o grupo e para
+  os próximos iguais. Saque não conta como gasto até ser classificado ali.
+- **Tetos:** sugestão em Metas, pela mediana de até 3 meses fechados. Só grava depois do toque em "Usar estes tetos".
+- **Migração `013`:** abre a lista de tipos de `fin_notices.kind` e corrige pagamento de fatura contado como gasto.
+- **Limite conhecido:** o Sicoob não manda parcelas futuras, então a falta pode aparecer menor que a real até a fatura fechar.
+- **Próximo passo:** com o ok do Vitor, juntar e publicar; conferir `/contas` com os dados reais. A frente de design
+  encaixa `/arrumar` no menu: até lá, só se chega pelo link em Metas.
 
 ## Secretária
 

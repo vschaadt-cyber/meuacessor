@@ -13,6 +13,7 @@ import type {
 } from "@/core/budget/types";
 import type { Sql } from "./db.server";
 import { loadBudgetData, loadSavings } from "./budget-data.server";
+import { storeCashNotice } from "./outlook.server";
 
 async function storeSavings(
   sql: Sql,
@@ -94,6 +95,10 @@ export async function refreshBudget(
   if (await storeSavings(sql, userId, data))
     data.savings = await loadSavings(sql, userId);
   await storeNotices(sql, userId, data);
+  // Falha aqui não pode esconder o orçamento.
+  await storeCashNotice(sql, userId).catch((e) =>
+    console.error(`[avisos] previsão de caixa: ${e instanceof Error ? e.name : "erro"}`),
+  );
   return data;
 }
 

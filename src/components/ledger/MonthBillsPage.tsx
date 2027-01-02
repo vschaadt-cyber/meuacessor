@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { parseBoleto } from "@/core/ledger/boleto";
 import { todayISO } from "@/core/ledger/spending";
+import { CashOutlookCard } from "@/components/budget/CashOutlookCard";
 import { Card, SectionTitle } from "./Money";
 import { MonthPicker } from "./MonthPicker";
 import { Money } from "./Money";
@@ -104,6 +105,7 @@ export function MonthBillsPage() {
 
   return (
     <div className="space-y-4">
+      <CashOutlookCard />
       <div className="flex flex-wrap items-center gap-2">
         <MonthPicker months={months} value={month} onChange={setMonth} />
       </div>

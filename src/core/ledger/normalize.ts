@@ -146,7 +146,8 @@ export function normalizeFlowAndCategory(
     return done("card_payment", amount, null);
   }
   if (
-    /PAGAMENTO.*(CART|FATURA)|PAGTO.*CART|PAGAMENTO-BOLETO/.test(text) ||
+    // "GASTOS CARTAO DE CREDITO" é como o Bradesco debita a fatura: as compras já contaram.
+    /PAGAMENTO.*(CART|FATURA)|PAGTO.*CART|PAGAMENTO-BOLETO|^GASTOS CARTAO DE CREDITO/.test(text) ||
     CARD_PAYMENT_CATEGORIES.includes((pluggyCategory ?? "").toLowerCase())
   ) {
     return done("card_payment", amount, null);

@@ -93,3 +93,7 @@ describe("depósitos", () => {
     expect(normalizeFlowAndCategory("bank", 3800, "LIBERAÇÃO DE DEPÓSITO BLOQUEADO", sameTit).flow).toBe("transfer");
   });
 });
+
+it("Bradesco: débito da fatura não conta como gasto de novo", () => {
+  expect(bank("GASTOS CARTAO DE CREDITO - DOCTO: 123", -300, null, "Bradesco").flow).toBe("card_payment");
+});

@@ -5,33 +5,28 @@ mesmo pull request da mudança. Repositório público: nada de dados pessoais aq
 
 **Objetivo:** um app pessoal que resolva a vida do Vitor: dinheiro, compromissos e recados, usado no iPhone e pelo Claude.
 
-**No ar:** <https://meuacessor.archermc.com.br>, commit `6238a7c` (PR 6), publicado em 02/01/2027.
+**No ar:** <https://meuacessor.archermc.com.br>, com design (PR 9), secretária (PR 7) e finanças (PR 10), publicados juntos
+em 02/01/2027.
 
-**Migrações:** a última na `main` é a `011`. Reservadas: `012` secretária, `013` finanças. A próxima livre é a `014`.
+**Migrações:** a última na `main` é a `013`. A próxima livre é a `014`.
 
 ## Design
 
 Navegação, Início e Movimentações refeitos para o iPhone.
 
-- **Estado:** pronto no [PR 9](https://github.com/vschaadt-cyber/meuacessor/pull/9), branch `claude/project-thread-2pu4zr`.
-  Testado em iPhone emulado com dados fictícios, não em aparelho real.
-- **Depende do Vitor:** ok para juntar na `main` e publicar.
-- **Navegação no celular:** Início, Movimentações, "+" (notinha, gasto ou entrada, conta fixa, guardar), Contas e Mais
-  (todas as telas). Menu em `nav.ts`; ações do "+" em `QuickAdd.tsx`.
-- **Início:** a lista "Para resolver" junta avisos, vencimentos e lançamentos a conferir. Aviso novo em `fin_notices`
-  aparece ali sozinho; o botão dele entra em `NoticeRow`, no `HomePage.tsx`.
-- **Arquivos reservados até o PR 9 entrar:** `nav.ts`, `AppShell.tsx`, `HomePage.tsx`, `BudgetPanel.tsx`, `StatementPage.tsx`,
-  `RecurringPage.tsx`, `MonthBillsPage.tsx`, `styles.css` e `__root.tsx`.
-- **Próximo passo, quando as outras frentes entrarem na `main`:** da secretária, `/secretaria` no menu, `/secretaria?novo=1`
-  no "+" e `TodayCard` no Início, logo depois de "Para resolver". De finanças, `/arrumar` no menu e no link "para conferir",
-  `CashOutlookCard` e o botão do aviso `cash_gap`, que leva a `/contas`.
-- **Ainda no visual antigo:** Cartões, Análises, Metas e Ajustes só receberam as cores novas.
+- **Estado:** no ar (PR 9). Testado em iPhone emulado com dados fictícios, não em aparelho real.
+- **Navegação no celular:** Início, Movimentações, "+" (notinha, gasto ou entrada, compromisso, conta fixa, guardar), Contas
+  e Mais (todas as telas). Menu em `nav.ts`; ações do "+" em `QuickAdd.tsx`.
+- **Início:** "Seu dia" (`TodayCard`, da secretária) e "Para resolver", que junta avisos, vencimentos e gastos para arrumar.
+  Aviso novo em `fin_notices` aparece ali sozinho; o botão dele entra em `NoticeRow`, no `HomePage.tsx`.
+- **Próximo passo:** Cartões, Análises, Metas e Ajustes ainda têm o desenho antigo, só com as cores novas.
+- **Depende do Vitor:** usar no iPhone e dizer o que incomoda.
 
 ## Finanças pessoais
 
 Dizer se o dinheiro cobre o que vence, arrumar os gastos sem categoria e sugerir tetos.
 
-- **Estado:** pull request aberto, branch `claude/project-thread-duigpg`. Ainda fora do ar.
+- **Estado:** no ar (PR 10).
 - **Falta de dinheiro:** `CashOutlookCard`, no topo de `/contas`, e o aviso `cash_gap` nos 10 dias antes da falta. Conta
   em `src/core/ledger/outlook.ts`; dados em `src/server/outlook.server.ts`. Só contas pessoais, 27 dias à frente.
 - **Arrumar gastos:** `/arrumar` junta por pessoa ou loja o que está sem categoria. Uma escolha vale para o grupo e para
@@ -39,18 +34,14 @@ Dizer se o dinheiro cobre o que vence, arrumar os gastos sem categoria e sugerir
 - **Tetos:** sugestão em Metas, pela mediana de até 3 meses fechados. Só grava depois do toque em "Usar estes tetos".
 - **Migração `013`:** abre a lista de tipos de `fin_notices.kind` e corrige pagamento de fatura contado como gasto.
 - **Limite conhecido:** o Sicoob não manda parcelas futuras, então a falta pode aparecer menor que a real até a fatura fechar.
-- **Próximo passo:** com o ok do Vitor, juntar e publicar; conferir `/contas` com os dados reais. A frente de design
-  encaixa `/arrumar` no menu: até lá, só se chega pelo link em Metas.
+- **Próximo passo:** conferir `/contas` e `/arrumar` com os dados reais.
 
 ## Secretária
 
 Compromissos, pendências e recados, na tela `/secretaria` e no conector do Claude. Detalhes em [secretaria.md](secretaria.md).
 
-- **Estado:** código pronto, revisado e testado no [PR 7](https://github.com/vschaadt-cyber/meuacessor/pull/7), branch
-  `claude/project-thread-0dk6oh`. Migração `012`. Ainda não está no ar.
+- **Estado:** no ar (PR 7, migração `012`), no menu, no "+" e no Início.
 - **Como funciona:** o app não fala com o WhatsApp nem envia nada. O Claude lê por outro conector e anota aqui.
-- **Próximo passo:** o Vitor decidiu (02/01/2027) publicar a secretária só junto com o design novo. A frente de design
-  encaixa a tela no menu e o `TodayCard` no Início; não publicar o PR 7 sozinho.
 - **Depende do Vitor:** salvar no Claude a habilidade `secretaria-pessoal` (já proposta) e ligar o
   conector do app em claude.ai ([passo a passo](fase2-conector.md)).
 - **Não testado:** Safari do iPhone. **Ideia seguinte:** resumo automático de manhã e à noite.

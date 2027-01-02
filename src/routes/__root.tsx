@@ -73,10 +73,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "Meu Acessor — Controle financeiro" },
       { name: "description", content: "Controle financeiro multi-entidade com faturas, manuais e recorrentes." },
-      { name: "theme-color", content: "#0f172a" },
+      { name: "theme-color", content: "#0d3540" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "apple-mobile-web-app-title", content: "Meu Acessor" },

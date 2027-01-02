@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { StatementPage } from "@/components/ledger/StatementPage";
+import { isQuickFilter, type QuickFilter } from "@/core/ledger/statement";
 
 export const Route = createFileRoute("/_authenticated/extrato")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    conta: typeof search['conta'] === "string" ? (search['conta'] as string) : undefined,
+  validateSearch: (s: Record<string, unknown>): { conta?: string; ver?: QuickFilter; mes?: string } => ({
+    conta: typeof s["conta"] === "string" ? s["conta"] : undefined,
+    ver: isQuickFilter(s["ver"]) ? s["ver"] : undefined,
+    mes: typeof s["mes"] === "string" && /^\d{4}-\d{2}$/.test(s["mes"]) ? s["mes"] : undefined,
   }),
   head: () => ({
     meta: [
@@ -19,6 +22,13 @@ export const Route = createFileRoute("/_authenticated/extrato")({
 });
 
 function ExtratoPage() {
-  const { conta } = Route.useSearch();
-  return <StatementPage key={conta ?? "all"} initialAccount={conta} />;
+  const { conta, ver, mes } = Route.useSearch();
+  return (
+    <StatementPage
+      key={`${conta ?? ""}|${ver ?? ""}|${mes ?? ""}`}
+      initialAccount={conta}
+      initialQuick={ver}
+      initialMonth={mes}
+    />
+  );
 }

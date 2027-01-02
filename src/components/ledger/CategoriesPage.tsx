@@ -106,7 +106,7 @@ export function CategoriesPage() {
       </div>
 
       <p className="text-xs text-slate-500">
-        Totais de <span className="capitalize">{monthLabel(month)}</span>
+        Totais de {monthLabel(month)}
       </p>
 
       {isLoading && <p className="text-sm text-slate-500">Carregando categorias…</p>}

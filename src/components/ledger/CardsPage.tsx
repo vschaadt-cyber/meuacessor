@@ -31,7 +31,7 @@ export function CardsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-slate-500">Compra no cartão conta como gasto; o pagamento da fatura não conta de novo.</p>
+        <p className="hidden text-sm text-slate-500 sm:block">Compra no cartão conta como gasto; o pagamento da fatura não conta de novo.</p>
         <MonthPicker months={months} value={month} onChange={setMonth} />
       </div>
 

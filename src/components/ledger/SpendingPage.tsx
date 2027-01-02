@@ -70,7 +70,7 @@ export function SpendingPage() {
         <Card>
           <p className="text-xs uppercase tracking-wide text-slate-500">Você gastou</p>
           <p className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{fmtBRL(spending.total)}</p>
-          <p className="mt-1 text-xs capitalize text-slate-500">{monthLabel(month)}</p>
+          <p className="mt-1 text-xs text-slate-500">{monthLabel(month)}</p>
         </Card>
         <Card>
           <p className="text-xs uppercase tracking-wide text-slate-500">Comparado aos 3 meses anteriores</p>
@@ -198,7 +198,7 @@ export function SpendingPage() {
                   );
                 })}
               </div>
-              <span className="text-[11px] capitalize text-slate-500">{shortMonthLabel(s.month)}</span>
+              <span className="text-[11px] text-slate-500">{shortMonthLabel(s.month)}</span>
             </div>
           ))}
         </div>

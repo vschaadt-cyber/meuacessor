@@ -4,10 +4,13 @@ Tela **Movimentações > Notinhas** (`/notas`). A nota guarda loja, itens e tota
 lançamento do banco; sozinha ela nunca conta como gasto, para não somar duas vezes.
 
 - **Fotografar notinha:** lê o QR code no aparelho e manda a foto para o Claude preencher loja,
-  total, pagamento e itens. Só aparece com `RECEIPTS_AI_KEY` (só para isso) ou `ANTHROPIC_API_KEY`
+  total, pagamento e itens. Só aparece com `RECEIPTS_AI_KEY` (só para isso; Anthropic ou Google) ou `ANTHROPIC_API_KEY`
   (liga também a classificação dos lançamentos por IA) configurada. Uso pago por nota.
 - **Escanear QR code:** funciona sem chave. O QR code traz só a chave de acesso; loja, total e
   pagamento são digitados. A loja é lembrada nas próximas notas do mesmo CNPJ.
+- **Colar da Receita:** depois do QR code, abra a nota no site, copie o texto da página e toque em
+  **Colar dados**. Loja, itens, total e pagamento entram sem IA; a data, se "Informações da Nota"
+  estiver aberta.
 - **Pelo Claude:** mande a foto na conversa, com o conector ligado ([fase2-conector.md](fase2-conector.md)).
 
 ## Por que o app não baixa a nota da Receita

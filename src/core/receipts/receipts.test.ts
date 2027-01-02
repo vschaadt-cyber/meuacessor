@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { candidatesFor, pickEntry, type EntryCandidate } from "./match";
 import { parseAccessKey } from "./nfce";
+import { parseOfficialText } from "./official";
 import { parsePhotoAnswer } from "./photo";
 
 // Chave inventada, com dígito verificador válido.
@@ -111,5 +112,80 @@ describe("resposta da leitura da foto", () => {
     });
     expect(parsePhotoAnswer("não consegui")).toBeNull();
     expect(parsePhotoAnswer("{quebrado}")).toBeNull();
+  });
+});
+
+describe("texto copiado da Receita", () => {
+  const page = (o: { un: string; total: string; forma: string }) => `NFC-e
+DOCUMENTO AUXILIAR DA NOTA FISCAL DO CONSUMIDOR ELETRÔNICA
+LOJA INVENTADA LTDA
+CNPJ: 12.345.678/0001-95
+Rua Um, 10, Centro, CIDADE, SC
+FURADEIRA 1/2 800W 220V (Código: 111 )
+Qtde.: 1 ${o.un}: ${o.un} Vl. Unit.: 1.300,9\t${o.total}
+1.300,90
+LIXA N. 80 (Código: 222 )
+Qtde.: 4 ${o.un}: ${o.un} Vl. Unit.: 2,95\t${o.total}
+11,80
+
+Qtd. total de itens:
+2
+Valor total R$:
+1.312,70
+Descontos R$:
+12,70
+Valor a pagar R$:
+1.300,00
+${o.forma}:
+Valor pago R$:
+Cartão de Débito
+1.300,00
+Informação dos Tributos Totais Incidentes (Lei Federal 12.741/2012) R$
+115,68`;
+  const expected = {
+    merchant: "LOJA INVENTADA LTDA",
+    cnpj: "12345678000195",
+    total: 1300,
+    payment: "debito",
+    items: [
+      { descricao: "FURADEIRA 1/2 800W 220V", quantidade: 1, valor: 1300.9 },
+      { descricao: "LIXA N. 80", quantidade: 4, valor: 11.8 },
+    ],
+  };
+
+  it("lê a página normal e a traduzida pelo navegador", () => {
+    expect(
+      parseOfficialText(
+        page({ un: "UN", total: "Vl. Total", forma: "Forma de pagamento" }),
+      ),
+    ).toMatchObject({ ...expected, issued_on: null, key: null });
+    expect(
+      parseOfficialText(
+        page({ un: "ONU", total: "Total Vl.", forma: "Forma de Exercício" }),
+      ),
+    ).toMatchObject(expected);
+  });
+
+  it("com as informações da nota abertas, traz data e chave", () => {
+    const text = `${page({ un: "UN", total: "Vl. Total", forma: "Forma de pagamento" })}
+Número: 1234 Série: 1 Emissão: 10/01/2026 14:30:00 - Via Consumidor
+Protocolo de Autorização: 242260000000000 10/01/2026 14:30:05
+Chave de acesso:
+${key.replace(/(.{4})/g, "$1 ")}`;
+    expect(parseOfficialText(text)).toMatchObject({
+      ...expected,
+      issued_on: "2026-01-10",
+      key,
+    });
+  });
+
+  it("recusa outro texto e não escolhe entre duas formas de pagamento", () => {
+    expect(parseOfficialText("Lista de compras: leite 5,00")).toBeNull();
+    const two = page({
+      un: "UN",
+      total: "Vl. Total",
+      forma: "Forma de pagamento",
+    }).replace("Cartão de Débito", "Dinheiro\n100,00\nCartão de Débito");
+    expect(parseOfficialText(two)?.payment).toBeNull();
   });
 });

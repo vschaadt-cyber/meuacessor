@@ -64,6 +64,14 @@ function nextMonth(month: string) {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
 }
 
+/** "hoje às 06:12" ou "em 30/12 às 06:12". */
+function whenText(at: string, today: string) {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  const day = d.toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  return day === today ? `hoje às ${time}` : `em ${day.slice(8, 10)}/${day.slice(5, 7)} às ${time}`;
+}
+
 function greeting() {
   const h = new Date().getHours();
   return h < 5 || h >= 18 ? "Boa noite" : h < 12 ? "Bom dia" : "Boa tarde";
@@ -138,6 +146,7 @@ export function HomePage() {
         cash={isLoading ? null : cash}
         cardsOpen={isLoading ? null : cardsOpen}
         today={today}
+        updatedAt={data.lastSync ? whenText(data.lastSync, today) : null}
         syncing={sync.isPending}
         onSync={() => sync.mutate()}
       />
@@ -229,6 +238,7 @@ function Hero({
   cash,
   cardsOpen,
   today,
+  updatedAt,
   syncing,
   onSync,
 }: {
@@ -236,6 +246,7 @@ function Hero({
   cash: number | null;
   cardsOpen: number | null;
   today: string;
+  updatedAt: string | null;
   syncing: boolean;
   onSync: () => void;
 }) {
@@ -259,6 +270,7 @@ function Hero({
             {name ? `, ${name}` : ""}
           </span>
           <span className="block text-sm text-slate-300">{date}</span>
+          {updatedAt && <span className="block text-sm text-slate-300">Bancos atualizados {updatedAt}</span>}
         </p>
         <button
           type="button"
@@ -295,7 +307,7 @@ function Hero({
               ? `Com o que ainda vence, passa ${fmtBRL(-s.available)} do limite.`
               : s.forecastOverLimit > 0
                 ? `Nesse ritmo, passa ${fmtBRL(s.forecastOverLimit)} do limite.`
-                : "O risco branco é o dia de hoje."}
+                : `${s.committed > 0 ? `Já separei ${fmtBRL(s.committed)} para o que ainda vence. ` : ""}${s.daysLeft === 1 ? "Último dia do mês." : `Faltam ${s.daysLeft} dias.`}`}
           </p>
         </Link>
       )}
@@ -335,7 +347,7 @@ function Shortcuts() {
   );
 }
 
-/** Tudo o que espera uma ação do dono, em uma lista só: avisos, contas e lançamentos sem categoria. */
+/** Tudo o que espera uma ação do dono, em uma lista só: avisos, contas e lançamentos a conferir. */
 function ToDo({
   loading,
   notices,
@@ -389,11 +401,18 @@ function ToDo({
     })),
     ...week.map((u) => ({ ...u, amount: -u.amount, kind: u.kind as string })),
   ];
+  // Só as contas têm limite: aviso nunca fica escondido atrás de "Mostrar mais".
+  const LIMIT = 5;
+  const shownBills = all ? bills : bills.slice(0, LIMIT);
+  const nothing = bills.length + notices.length + reviewCount === 0;
+  const urgent = notices.filter((n) => n.kind === "sync_failed");
+  const others = notices.filter((n) => n.kind !== "sync_failed");
   const rows: ReactNode[] = [
-    ...bills.map((b) => (
+    ...urgent.map((n) => <NoticeRow key={n.id} notice={n} onSave={onSave} />),
+    ...shownBills.map((b) => (
       <li key={`${b.kind}:${b.refId}:${b.date}`} className="flex min-h-16 items-center gap-3 py-2 pl-4 pr-2">
         <Link to="/contas" className="min-w-0 flex-1">
-          <span className="block truncate text-base text-slate-900">{b.description}</span>
+          <span className="line-clamp-2 text-base leading-snug text-slate-900">{b.description}</span>
           <span className={cn("block text-sm", b.date <= today ? "font-medium text-rose-700" : "text-slate-500")}>
             {dueText(b.date, today)}
           </span>
@@ -405,7 +424,7 @@ function ToDo({
             disabled={pay.isPending}
             onClick={() => pay.mutate({ kind: b.kind, refId: b.refId, date: b.date, paid: true })}
             aria-label={`Marcar ${b.description} como paga`}
-            className="h-11 shrink-0 rounded-full px-3.5"
+            className="h-11 shrink-0 rounded-full px-3 sm:px-3.5"
           >
             Paguei
           </Button>
@@ -414,7 +433,24 @@ function ToDo({
         )}
       </li>
     )),
-    ...notices.map((n) => <NoticeRow key={n.id} notice={n} onSave={onSave} />),
+    ...(bills.length > LIMIT
+      ? [
+          <li key="more">
+            <button
+              type="button"
+              onClick={() => setAll(!all)}
+              className="min-h-12 w-full px-4 text-left text-sm font-medium text-slate-700"
+            >
+              {all
+                ? "Mostrar menos contas"
+                : bills.length - LIMIT === 1
+                  ? "Mostrar mais 1 conta"
+                  : `Mostrar mais ${bills.length - LIMIT} contas`}
+            </button>
+          </li>,
+        ]
+      : []),
+    ...others.map((n) => <NoticeRow key={n.id} notice={n} onSave={onSave} />),
     ...(reviewCount > 0
       ? [
           <li key="review">
@@ -425,7 +461,7 @@ function ToDo({
             >
               <Tags className="h-5 w-5 shrink-0 text-slate-500" />
               <span className="min-w-0 flex-1 text-base text-slate-900">
-                {reviewCount === 1 ? "1 lançamento sem categoria" : `${reviewCount} lançamentos sem categoria`}
+                {reviewCount === 1 ? "1 lançamento para conferir" : `${reviewCount} lançamentos para conferir`}
               </span>
               <ChevronRight className="h-4 w-4 text-slate-400" />
             </Link>
@@ -433,30 +469,17 @@ function ToDo({
         ]
       : []),
   ];
-  const LIMIT = 6;
-  const shown = all ? rows : rows.slice(0, LIMIT);
 
   return (
     <Block title="Para resolver" to="/contas" action="Contas do mês">
       {loading && <li className="p-4 text-sm text-slate-500">Carregando…</li>}
-      {!loading && rows.length === 0 && (
+      {!loading && nothing && (
         <li className="p-4 text-base text-slate-700">
           Nada pendente nesta semana.
           {later && ` Depois vem ${later.description}, ${fmtBRL(-later.amount)}, em ${shortDate(later.date)}.`}
         </li>
       )}
-      {!loading && shown}
-      {!loading && rows.length > LIMIT && (
-        <li>
-          <button
-            type="button"
-            onClick={() => setAll(!all)}
-            className="min-h-12 w-full px-4 text-left text-sm font-medium text-slate-700"
-          >
-            {all ? "Mostrar menos" : `Mostrar mais ${rows.length - LIMIT}`}
-          </button>
-        </li>
-      )}
+      {!loading && rows}
     </Block>
   );
 }
@@ -516,9 +539,11 @@ function CardRow({ card: c }: { card: CardSummary }) {
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className="truncate text-base text-slate-900">{c.brand.name}</span>
-            <span className="figure shrink-0 text-base font-semibold text-slate-900">
-              {c.monthBill != null ? fmtBRL(c.monthBill) : "Sem fatura ainda"}
-            </span>
+            {c.monthBill != null ? (
+              <span className="figure shrink-0 text-base font-semibold text-slate-900">{fmtBRL(c.monthBill)}</span>
+            ) : (
+              <span className="shrink-0 text-sm text-slate-500">Sem fatura ainda</span>
+            )}
           </span>
           <span className="flex items-baseline justify-between gap-2 text-sm text-slate-500">
             <span>{c.nextDue ? `Vence em ${shortDate(c.nextDue)}` : "Vencimento não informado"}</span>
@@ -534,6 +559,9 @@ function CardRow({ card: c }: { card: CardSummary }) {
               </span>
               <span className="mt-1 block text-sm text-slate-500">{fmtBRL(c.available ?? 0)} livres no limite</span>
             </>
+          )}
+          {c.totalOwed > (c.monthBill ?? 0) + 0.01 && (
+            <span className="block text-sm text-slate-500">Com parcelas futuras: {fmtBRL(c.totalOwed)}</span>
           )}
           {closing && (
             <span className="mt-1 block text-sm font-medium text-amber-800">

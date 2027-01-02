@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { moneyText, parseMoney } from "@/components/budget/shared";
 import { Card, Money, SectionTitle } from "./Money";
 import { CategorySelect } from "./CategorySelect";
 import { ENTITIES } from "@/core/entities";
@@ -114,7 +115,7 @@ export function RecurringPage({ startNew = false, onStarted }: { startNew?: bool
           <Info className="h-3.5 w-3.5" />
           São lembretes: o gasto só conta quando o banco registra.
         </p>
-        <Button size="sm" onClick={() => setEditing(blank())}>
+        <Button className="h-11 rounded-full" onClick={() => setEditing(blank())}>
           <Plus className="mr-1.5 h-4 w-4" /> Nova conta fixa
         </Button>
       </div>
@@ -153,14 +154,16 @@ export function RecurringPage({ startNew = false, onStarted }: { startNew?: bool
                 <div className="flex shrink-0 items-center gap-2">
                   {r.amount_varies && <span className="text-[11px] text-slate-400">em média</span>}
                   <Money value={Number(r.amount)} className="text-sm font-semibold" />
-                  <button type="button" onClick={() => setEditing(r)} aria-label="Editar" className="text-slate-400 hover:text-slate-700">
+                  <button type="button" onClick={() => setEditing(r)} aria-label="Editar" className="-my-2 -mr-2 flex h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-800">
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => remove.mutate(r.id)}
+                    onClick={() => {
+                      if (confirm(`Excluir a conta fixa "${r.description}"?`)) remove.mutate(r.id);
+                    }}
                     aria-label="Excluir"
-                    className="text-slate-400 hover:text-rose-600"
+                    className="-my-2 -mr-3 flex h-11 w-11 items-center justify-center text-slate-500 hover:text-rose-600"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -171,12 +174,15 @@ export function RecurringPage({ startNew = false, onStarted }: { startNew?: bool
         </Card>
       </section>
 
-      <RecurringDialog
-        row={editing}
-        onClose={() => setEditing(null)}
-        onSave={(r) => save.mutate(r)}
-        saving={save.isPending}
-      />
+      {editing && (
+        <RecurringDialog
+          key={editing.id || "new"}
+          row={editing}
+          onClose={() => setEditing(null)}
+          onSave={(r) => save.mutate(r)}
+          saving={save.isPending}
+        />
+      )}
     </div>
   );
 }
@@ -187,41 +193,38 @@ function RecurringDialog({
   onSave,
   saving,
 }: {
-  row: RecurringRow | null;
+  row: RecurringRow;
   onClose: () => void;
   onSave: (r: RecurringRow) => void;
   saving: boolean;
 }) {
-  const [draft, setDraft] = useState<RecurringRow | null>(row);
-  const [key, setKey] = useState(row?.id ?? "");
-  if (row && key !== (row.id || "new")) {
-    setKey(row.id || "new");
-    setDraft(row);
-  }
-  const d = draft;
+  const [d, setDraft] = useState(row);
+  // Texto enquanto digita: virar número a cada tecla engolia a vírgula ("129,90" virava 12990).
+  const [amountText, setAmountText] = useState(row.id ? moneyText(Number(row.amount)) : "");
+  const amount = parseMoney(amountText) ?? 0;
 
   return (
-    <Dialog open={Boolean(row)} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{row?.id ? "Editar conta fixa" : "Nova conta fixa"}</DialogTitle>
+          <DialogTitle>{row.id ? "Editar conta fixa" : "Nova conta fixa"}</DialogTitle>
         </DialogHeader>
-        {d && (
           <div className="space-y-3">
             <Field label="Descrição">
               <input
                 value={d.description}
                 onChange={(e) => setDraft({ ...d, description: e.target.value })}
-                className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label={d.amount_varies ? "Valor médio" : "Valor"}>
                 <input
-                  value={String(d.amount)}
+                  value={amountText}
                   inputMode="decimal"
-                  onChange={(e) => setDraft({ ...d, amount: Number(e.target.value.replace(",", ".")) || 0 })}
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  placeholder="0,00"
+                  onChange={(e) => setAmountText(e.target.value)}
+                  className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </Field>
               <Field label="Dia do vencimento">
@@ -231,7 +234,7 @@ function RecurringDialog({
                   max={31}
                   value={d.due_day}
                   onChange={(e) => setDraft({ ...d, due_day: Number(e.target.value) || 1 })}
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </Field>
             </div>
@@ -240,14 +243,14 @@ function RecurringDialog({
                 <CategorySelect
                   value={d.category}
                   onChange={(slug) => setDraft({ ...d, category: slug })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
                 />
               </Field>
-              <Field label="Entidade">
+              <Field label="De quem é">
                 <select
                   value={d.entity}
                   onChange={(e) => setDraft({ ...d, entity: e.target.value })}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
                 >
                   {(Object.keys(ENTITIES) as EntityId[]).map((id) => (
                     <option key={id} value={id}>
@@ -257,7 +260,7 @@ function RecurringDialog({
                 </select>
               </Field>
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
               <input
                 type="checkbox"
                 checked={d.amount_varies}
@@ -269,7 +272,7 @@ function RecurringDialog({
               <select
                 value={d.payment_method}
                 onChange={(e) => setDraft({ ...d, payment_method: e.target.value })}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
               >
                 {METHODS.map(([v, l]) => (
                   <option key={v} value={v}>
@@ -284,16 +287,16 @@ function RecurringDialog({
                   value={d.payment_key ?? ""}
                   maxLength={140}
                   onChange={(e) => setDraft({ ...d, payment_key: e.target.value })}
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </Field>
             )}
-            <Field label="Palavra-chave de conciliação (opcional)">
+            <Field label="Nome que aparece no extrato (opcional)">
               <input
                 value={d.match_key ?? ""}
                 onChange={(e) => setDraft({ ...d, match_key: e.target.value })}
                 placeholder="Ex: unimed"
-                className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
               />
             </Field>
             <div className="grid grid-cols-2 gap-3">
@@ -302,7 +305,7 @@ function RecurringDialog({
                   type="date"
                   value={d.starts_on}
                   onChange={(e) => setDraft({ ...d, starts_on: e.target.value })}
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </Field>
               <Field label="Termina em (opcional)">
@@ -310,24 +313,23 @@ function RecurringDialog({
                   type="date"
                   value={d.ends_on ?? ""}
                   onChange={(e) => setDraft({ ...d, ends_on: e.target.value || null })}
-                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </Field>
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">
               <input
                 type="checkbox"
                 checked={d.active}
                 onChange={(e) => setDraft({ ...d, active: e.target.checked })}
               />
-              Ativo
+              Ativa
             </label>
           </div>
-        )}
         <DialogFooter>
           <Button
-            onClick={() => d && onSave(d)}
-            disabled={saving || !d?.description.trim() || !d || d.amount <= 0}
+            onClick={() => onSave({ ...d, amount })}
+            disabled={saving || !d.description.trim() || amount <= 0}
           >
             {saving ? "Salvando…" : "Salvar"}
           </Button>

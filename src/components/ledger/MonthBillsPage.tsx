@@ -108,20 +108,20 @@ export function MonthBillsPage() {
         <MonthPicker months={months} value={month} onChange={setMonth} />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3">
         <Card>
           <p className="text-xs text-slate-500">A pagar neste mês</p>
-          <p className="mt-1 text-2xl font-semibold text-slate-900">
+          <p className="figure mt-1 text-lg min-[360px]:text-xl font-semibold text-slate-900 sm:text-2xl">
             <Money value={totalOpen} />
           </p>
-          <p className="text-xs text-slate-400">{open.length} conta(s)</p>
+          <p className="text-xs text-slate-500">{open.length} {open.length === 1 ? "conta" : "contas"}</p>
         </Card>
         <Card>
           <p className="text-xs text-slate-500">Já pago</p>
-          <p className="mt-1 text-2xl font-semibold text-emerald-600">
+          <p className="figure mt-1 text-lg min-[360px]:text-xl font-semibold text-emerald-700 sm:text-2xl">
             <Money value={totalPaid} />
           </p>
-          <p className="text-xs text-slate-400">{paid.length} conta(s)</p>
+          <p className="text-xs text-slate-500">{paid.length} {paid.length === 1 ? "conta" : "contas"}</p>
         </Card>
       </div>
 
@@ -266,22 +266,22 @@ function BillRow({
   const ent = ENTITIES[row.entity as EntityId];
   const Icon = row.kind === "fatura" ? CreditCard : Repeat;
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 first:border-t-0">
-      <div className="flex min-w-0 items-center gap-3">
+    <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 first:border-t-0">
+      <div className="flex min-w-0 items-center gap-1">
         <button
           type="button"
           onClick={onToggle}
           aria-label={row.paid ? "Marcar como não pago" : "Marcar como pago"}
-          className={cn("shrink-0", row.paid ? "text-emerald-600" : "text-slate-300 hover:text-slate-500")}
+          className={cn("-my-2 -ml-3 flex h-11 w-11 shrink-0 items-center justify-center", row.paid ? "text-emerald-600" : "text-slate-400 hover:text-slate-600")}
         >
-          {row.paid ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}
+          {row.paid ? <CheckCircle2 className="h-6 w-6" /> : <Circle className="h-6 w-6" />}
         </button>
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-slate-900">{row.description}</p>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+          <p className="line-clamp-2 text-base leading-snug text-slate-900">{row.description}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5">
               <Icon className="h-3 w-3" />
-              {row.kind}
+              {row.kind === "fatura" ? "fatura" : "conta fixa"}
             </span>
             {ent && (
               <span className={cn("rounded-full px-1.5 py-0.5", ent.chip, ent.chipText)}>{ent.label}</span>
@@ -298,16 +298,18 @@ function BillRow({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {row.estimated && <span className="text-[11px] text-slate-400">estimado</span>}
-        <Money value={Number(row.amount)} className="text-sm font-semibold" />
+        <div className="text-right">
+          <Money value={Number(row.amount)} className="block text-sm font-semibold" />
+          {row.estimated && <span className="block text-xs text-slate-500">estimado</span>}
+        </div>
         {onEdit && row.kind === "recorrente" && (
-          <button type="button" onClick={onEdit} aria-label="Informar valor do mês" className="text-slate-400 hover:text-slate-700">
+          <button type="button" onClick={onEdit} aria-label="Informar valor do mês" className="-my-2 -mr-3 flex h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-800">
             <Pencil className="h-4 w-4" />
           </button>
         )}
         {onAttach && (
           <label
-            className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="-my-2 flex h-11 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-600"
             title={row.paid ? "Anexar comprovante" : "Anexar boleto"}
           >
             <Paperclip className="h-4 w-4" />
@@ -334,7 +336,7 @@ function CopyButton({ label, onClick }: { label: string; onClick: () => void }) 
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50"
+      className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
     >
       <Copy className="h-3 w-3" /> {label}
     </button>

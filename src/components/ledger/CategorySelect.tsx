@@ -16,6 +16,7 @@ export function CategorySelect({
   placeholder,
   className,
   allowEmpty = false,
+  label,
 }: {
   value: string;
   onChange: (slug: string) => void;
@@ -23,6 +24,8 @@ export function CategorySelect({
   placeholder?: string;
   className?: string;
   allowEmpty?: boolean;
+  /** Nome para leitor de tela, quando não há <label> em volta. */
+  label?: string;
 }) {
   const { options, resolve } = useCategories();
   const [open, setOpen] = useState(false);
@@ -33,6 +36,7 @@ export function CategorySelect({
   return (
     <>
       <select
+        aria-label={label}
         value={value}
         onChange={(e) => {
           if (e.target.value === NEW) return setOpen(true);

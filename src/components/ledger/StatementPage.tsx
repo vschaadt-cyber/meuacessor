@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { Card } from "./Money";
 import { monthOf, useLedger, useLedgerMutations, availableMonths, latestMonthWithEntries, monthLabel } from "@/hooks/useLedger";
 import { ENTITIES } from "@/core/entities";
@@ -162,13 +162,25 @@ export function StatementPage({
           <Select
             value={status}
             onChange={setStatus}
-            placeholder="Com e sem categoria"
+            placeholder="Conferidos e a conferir"
             options={[
-              ["review", "Sem categoria"],
-              ["classified", "Com categoria"],
+              ["review", "A conferir"],
+              ["classified", "Conferidos"],
             ]}
           />
         </div>
+      )}
+
+      {account && (
+        <button
+          type="button"
+          onClick={() => setAccount("")}
+          aria-label="Tirar o filtro de conta"
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-slate-200 px-4 text-sm font-medium text-slate-900"
+        >
+          Só {displayAccountName(accMap.get(account)?.name)}
+          {accMap.get(account)?.kind === "card" && " cartão"} <X className="h-4 w-4" />
+        </button>
       )}
 
       <div role="group" aria-label="Filtros rápidos" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -256,7 +268,7 @@ export function StatementPage({
                             .join(", ")}
                         </span>
                         {e.status === "review" && (
-                          <span className="block text-sm font-medium text-amber-800">Sem categoria</span>
+                          <span className="block text-sm font-medium text-amber-800">A conferir</span>
                         )}
                       </span>
                       <span
@@ -307,7 +319,7 @@ export function StatementPage({
                       onSave={(v) => updateEntry.mutate({ id: e.id, patch: { description: v } })}
                     />
                     <div className="flex gap-1.5 px-1 text-[11px] text-slate-400">
-                      {e.status === "review" && <span className="text-amber-600">sem categoria</span>}
+                      {e.status === "review" && <span className="text-amber-600">a conferir</span>}
                       {e.installment_number && (
                         <span>
                           parcela {e.installment_number}/{e.total_installments}

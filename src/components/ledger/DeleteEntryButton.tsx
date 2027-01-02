@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { deleteManualEntry } from "@/functions/entries.functions";
 
 /** Só lançamentos manuais podem ser excluídos. */
-export function DeleteEntryButton({ id }: { id: string }) {
+export function DeleteEntryButton({ id, onDeleted }: { id: string; onDeleted?: () => void }) {
   const qc = useQueryClient();
   const deleteFn = useServerFn(deleteManualEntry);
 
@@ -13,7 +13,9 @@ export function DeleteEntryButton({ id }: { id: string }) {
     mutationFn: () => deleteFn({ data: { id } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ledger"] });
+      qc.invalidateQueries({ queryKey: ["budget"] });
       toast.success("Lançamento excluído");
+      onDeleted?.();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao excluir"),
   });
@@ -26,9 +28,9 @@ export function DeleteEntryButton({ id }: { id: string }) {
       onClick={() => {
         if (confirm("Excluir este lançamento?")) del.mutate();
       }}
-      className="text-slate-400 transition hover:text-rose-600 disabled:opacity-50"
+      className="inline-flex h-11 w-11 items-center justify-center text-slate-500 transition md:h-8 md:w-8 hover:text-rose-600 disabled:opacity-50"
     >
-      <Trash2 className="h-3.5 w-3.5" />
+      <Trash2 className="h-5 w-5 md:h-4 md:w-4" />
     </button>
   );
 }

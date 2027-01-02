@@ -10,7 +10,7 @@ export const QUICK_FILTERS: { id: QuickFilter; label: string }[] = [
   { id: "saidas", label: "Saídas" },
   { id: "pix", label: "Pix" },
   { id: "cartao", label: "Cartão" },
-  { id: "revisar", label: "Sem categoria" },
+  { id: "revisar", label: "A conferir" },
 ];
 
 export const isQuickFilter = (v: unknown): v is QuickFilter => QUICK_FILTERS.some((f) => f.id === v);

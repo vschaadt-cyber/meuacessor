@@ -1,4 +1,4 @@
-import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { Link, Outlet, useCanGoBack, useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, LayoutGrid } from "lucide-react";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
@@ -9,6 +9,8 @@ import { SECTIONS, TAB_KEYS, sectionOf, type Section } from "./nav";
 
 export function AppShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
   const { section, page } = sectionOf(pathname);
   const inMore = section.key !== "mais" && !TAB_KEYS.includes(section.key);
 
@@ -30,13 +32,15 @@ export function AppShell() {
               className="-ml-1 hidden h-9 w-9 shrink-0 text-slate-600 md:inline-flex"
             />
             {inMore && (
-              <Link
-                to="/mais"
-                aria-label="Voltar para Mais"
+              <button
+                type="button"
+                // No app da Tela de Início não há botão de voltar do navegador.
+                onClick={() => (canGoBack ? router.history.back() : void router.navigate({ to: "/mais" }))}
+                aria-label="Voltar"
                 className="-my-2 -ml-3 inline-flex h-11 w-10 shrink-0 items-center justify-center text-slate-700 md:hidden"
               >
                 <ChevronLeft className="h-6 w-6" />
-              </Link>
+              </button>
             )}
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-xl font-semibold tracking-tight text-slate-900 md:text-base">

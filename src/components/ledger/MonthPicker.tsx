@@ -14,15 +14,16 @@ export function MonthPicker({
 }) {
   return (
     <select
+      aria-label="Mês"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       className={cn(
-        "h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium capitalize text-slate-700 shadow-sm",
+        "h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800",
         className,
       )}
     >
       {months.map((m) => (
-        <option key={m} value={m} className="capitalize">
+        <option key={m} value={m}>
           {monthLabel(m)}
         </option>
       ))}

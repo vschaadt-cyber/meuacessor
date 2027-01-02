@@ -36,9 +36,13 @@ export function EntrySheet({ entry, onClose }: { entry: LedgerEntry; onClose: ()
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent
         side="bottom"
-        // Sem foco automático: o teclado não pode cobrir a folha ao abrir.
-        onOpenAutoFocus={(e) => e.preventDefault()}
-        className="max-h-[92dvh] overflow-y-auto rounded-t-3xl border-0 p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+        // O foco vai para a folha, não para um campo: o teclado não pode cobrir tudo ao abrir.
+        tabIndex={-1}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus();
+        }}
+        className="max-h-[92dvh] overflow-y-auto rounded-t-3xl outline-none border-0 p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"
       >
         <SheetTitle className="pr-10 text-lg leading-snug">{view.name}</SheetTitle>
         <p className={`figure mt-1 text-3xl font-bold ${entry.amount > 0 ? "text-emerald-700" : "text-slate-900"}`}>
@@ -56,6 +60,7 @@ export function EntrySheet({ entry, onClose }: { entry: LedgerEntry; onClose: ()
               value={category}
               kind={flow === "income" ? "income" : "expense"}
               onChange={setCategory}
+              label="Categoria"
               className={field}
             />
           </Field>
@@ -110,7 +115,7 @@ export function EntrySheet({ entry, onClose }: { entry: LedgerEntry; onClose: ()
           >
             {updateEntry.isPending ? "Salvando…" : !changed && review ? "Está certo assim" : "Salvar"}
           </Button>
-          {entry.origin === "manual" && <DeleteEntryButton id={entry.id} />}
+          {entry.origin === "manual" && <DeleteEntryButton id={entry.id} onDeleted={onClose} />}
         </div>
       </SheetContent>
     </Sheet>

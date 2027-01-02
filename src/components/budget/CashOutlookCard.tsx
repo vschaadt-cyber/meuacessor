@@ -47,7 +47,9 @@ export function CashOutlookCard() {
               Nos últimos meses costumaram entrar {fmtBRL(gap.usualIncome)}{" "}
               neste período
               {gap.usualIncome >= gap.missing
-                ? ", o que cobriria."
+                ? partial
+                  ? ", o que pode não bastar com fatura ainda aberta."
+                  : ", o que cobriria."
                 : `. Ainda assim faltariam ${fmtBRL(gap.missing - gap.usualIncome)}.`}
             </p>
           )}

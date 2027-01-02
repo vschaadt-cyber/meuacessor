@@ -26,7 +26,7 @@ Navegação, Início e Movimentações refeitos para o iPhone.
 
 Dizer se o dinheiro cobre o que vence, arrumar os gastos sem categoria e sugerir tetos.
 
-- **Estado:** no ar (PR 10).
+- **Estado:** no ar (PRs 10 e 11).
 - **Falta de dinheiro:** `CashOutlookCard`, no topo de `/contas`, e o aviso `cash_gap` nos 10 dias antes da falta. Conta
   em `src/core/ledger/outlook.ts`; dados em `src/server/outlook.server.ts`. Só contas pessoais, 27 dias à frente.
 - **Arrumar gastos:** `/arrumar` junta por pessoa ou loja o que está sem categoria. Uma escolha vale para o grupo e para
@@ -34,7 +34,8 @@ Dizer se o dinheiro cobre o que vence, arrumar os gastos sem categoria e sugerir
 - **Tetos:** sugestão em Metas, pela mediana de até 3 meses fechados. Só grava depois do toque em "Usar estes tetos".
 - **Migração `013`:** abre a lista de tipos de `fin_notices.kind` e corrige pagamento de fatura contado como gasto.
 - **Limite conhecido:** o Sicoob não manda parcelas futuras, então a falta pode aparecer menor que a real até a fatura fechar.
-- **Próximo passo:** conferir `/contas` e `/arrumar` com os dados reais.
+- **Conferido com os dados reais** em 02/01/2027, pelas mesmas funções das telas.
+- **Próximo passo:** nada em curso. Ideia seguinte: informar à mão o valor da fatura aberta, para a falta bater com o banco.
 
 ## Secretária
 

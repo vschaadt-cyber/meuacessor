@@ -45,7 +45,8 @@ export async function askAboutImage(
 ): Promise<string> {
   const apiKey = photoKey();
   if (!apiKey) throw new Error("IA desligada: configure RECEIPTS_AI_KEY.");
-  if (apiKey.startsWith("AIza")) return askGemini(apiKey, prompt, jpegBase64);
+  if (!apiKey.startsWith("sk-ant-"))
+    return askGemini(apiKey, prompt, jpegBase64);
   const { text } = await generateText({
     model: createAnthropic({ apiKey })(AI_MODEL),
     maxOutputTokens: 16_000,

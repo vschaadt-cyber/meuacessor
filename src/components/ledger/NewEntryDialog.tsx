@@ -16,21 +16,26 @@ import { createManualEntry } from "@/functions/entries.functions";
 import { ENTITIES } from "@/core/entities";
 import { CategorySelect } from "./CategorySelect";
 import type { EntityId, LedgerAccount } from "@/core/ledger/types";
+import { parseMoney } from "@/components/budget/shared";
+import { todayISO } from "@/core/ledger/spending";
 import { displayAccountName } from "@/core/ledger/cash";
 
-const today = () => new Date().toISOString().slice(0, 10);
-
-export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
+/** Com `onClose`, abre direto e sem botão (usado pelo "+"); sem ele, mostra o botão "Novo lançamento". */
+export function NewEntryDialog({ accounts, onClose }: { accounts: LedgerAccount[]; onClose?: () => void }) {
   const qc = useQueryClient();
   const createFn = useServerFn(createManualEntry);
-  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
+  const open = onClose ? true : shown;
+  const setOpen = (v: boolean) => (onClose ? !v && onClose() : setShown(v));
   const [flow, setFlow] = useState<"expense" | "income">("expense");
   const [accountId, setAccountId] = useState("");
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(todayISO());
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("outros");
   const [entity, setEntity] = useState<EntityId>("pessoal");
+
+  const value = parseMoney(amount) ?? 0;
 
   const save = useMutation({
     mutationFn: () =>
@@ -39,7 +44,7 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
           account_id: accountId,
           date,
           description: description.trim(),
-          amount: Number(amount.replace(",", ".")),
+          amount: value,
           flow,
           category,
           entity,
@@ -47,6 +52,7 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ledger"] });
+      qc.invalidateQueries({ queryKey: ["budget"] });
       toast.success("Lançamento criado");
       setOpen(false);
       setDescription("");
@@ -55,16 +61,17 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
     onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar"),
   });
 
-  const value = Number(amount.replace(",", "."));
-  const valid = accountId && description.trim() && Number.isFinite(value) && value > 0;
+  const valid = accountId && description.trim() && value > 0;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" className="h-9">
-          <Plus className="mr-1.5 h-4 w-4" /> Novo lançamento
-        </Button>
-      </DialogTrigger>
+      {!onClose && (
+        <DialogTrigger asChild>
+          <Button size="sm" className="h-9">
+            <Plus className="mr-1.5 h-4 w-4" /> Novo lançamento
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Novo lançamento</DialogTitle>
@@ -77,7 +84,7 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
                 key={f}
                 type="button"
                 onClick={() => setFlow(f)}
-                className={`rounded-md px-3 py-1 text-sm ${flow === f ? "bg-slate-900 text-white" : "text-slate-600"}`}
+                className={`rounded-md px-4 py-2 text-sm ${flow === f ? "bg-slate-900 text-white" : "text-slate-600"}`}
               >
                 {f === "expense" ? "Saída" : "Entrada"}
               </button>
@@ -88,7 +95,7 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+              className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
               placeholder="Ex: Padaria da esquina"
             />
           </Field>
@@ -99,7 +106,7 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 inputMode="decimal"
-                className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
                 placeholder="0,00"
               />
             </Field>
@@ -108,7 +115,7 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="h-9 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
               />
             </Field>
           </div>
@@ -117,7 +124,7 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
             <select
               value={accountId}
               onChange={(e) => setAccountId(e.target.value)}
-              className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
+              className="h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
             >
               <option value="">Escolha a conta</option>
               {accounts.map((a) => (
@@ -134,14 +141,14 @@ export function NewEntryDialog({ accounts }: { accounts: LedgerAccount[] }) {
                 value={category}
                 kind={flow === "income" ? "income" : "expense"}
                 onChange={setCategory}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
               />
             </Field>
-            <Field label="Entidade">
+            <Field label="De quem é">
               <select
                 value={entity}
                 onChange={(e) => setEntity(e.target.value as EntityId)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
               >
                 {(Object.keys(ENTITIES) as EntityId[]).map((id) => (
                   <option key={id} value={id}>

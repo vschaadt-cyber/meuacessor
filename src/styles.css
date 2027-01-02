@@ -26,6 +26,21 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+  /* Neutros do app inteiro: "slate" puxado para o petróleo, a cor do Meu Acessor. */
+  --color-slate-50: #f3f7f7;
+  --color-slate-100: #e7eeee;
+  --color-slate-200: #d3dfe0;
+  --color-slate-300: #a9bfc2;
+  --color-slate-400: #66828a;
+  --color-slate-500: #4d6a71;
+  --color-slate-600: #3a5860;
+  --color-slate-700: #27474f;
+  --color-slate-800: #173f49;
+  --color-slate-900: #0d3540;
+  --color-slate-950: #082730;
+  /* Boia: só para a ação principal (o botão "+"). */
+  --color-buoy: #ff7a3d;
+  --color-buoy-ink: #431500;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -70,13 +85,13 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.984 0.004 247);
-  --foreground: oklch(0.18 0.03 260);
+  --background: #f3f7f7;
+  --foreground: #0d3540;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.18 0.03 260);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.18 0.03 260);
-  --primary: oklch(0.45 0.18 268);
+  --primary: #0d3540;
   --primary-foreground: oklch(0.99 0.005 250);
   --secondary: oklch(0.96 0.01 250);
   --secondary-foreground: oklch(0.25 0.05 265);
@@ -88,19 +103,19 @@
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(0.92 0.01 255);
   --input: oklch(0.92 0.01 255);
-  --ring: oklch(0.55 0.15 268);
+  --ring: #2f7f8c;
   --chart-1: oklch(0.55 0.18 268);
   --chart-2: oklch(0.65 0.15 200);
   --chart-3: oklch(0.7 0.17 145);
   --chart-4: oklch(0.75 0.17 60);
   --chart-5: oklch(0.65 0.22 25);
-  --sidebar: oklch(0.21 0.04 265);
+  --sidebar: #0d3540;
   --sidebar-foreground: oklch(0.93 0.01 250);
-  --sidebar-primary: oklch(0.6 0.2 268);
+  --sidebar-primary: #2f7f8c;
   --sidebar-primary-foreground: oklch(0.99 0.005 250);
-  --sidebar-accent: oklch(0.27 0.05 265);
+  --sidebar-accent: #17454f;
   --sidebar-accent-foreground: oklch(0.98 0.005 250);
-  --sidebar-border: oklch(0.3 0.04 265);
+  --sidebar-border: #21505a;
   --sidebar-ring: oklch(0.6 0.2 268);
   --success: oklch(0.65 0.17 150);
   --success-foreground: oklch(0.99 0.005 250);
@@ -154,5 +169,38 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+  }
+}
+
+@layer utilities {
+  /* Valores em destaque: no iPhone usa a SF Rounded, já instalada. */
+  .figure {
+    font-family: ui-rounded, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Abaixo de 16px o iPhone dá zoom sozinho ao tocar num campo. Fora de @layer para vencer o text-sm. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Info, Pencil, Plus, Trash2 } from "lucide-react";
@@ -48,12 +48,20 @@ const blank = (): RecurringRow => ({
   payment_key: null,
 });
 
-export function RecurringPage() {
+/** `startNew` abre o cadastro direto; `onStarted` limpa o pedido, para o "+" funcionar de novo. */
+export function RecurringPage({ startNew = false, onStarted }: { startNew?: boolean; onStarted?: () => void }) {
   const qc = useQueryClient();
   const listFn = useServerFn(listRecurring);
   const saveFn = useServerFn(saveRecurring);
   const delFn = useServerFn(deleteRecurring);
   const [editing, setEditing] = useState<RecurringRow | null>(null);
+
+  useEffect(() => {
+    if (!startNew) return;
+    setEditing(blank());
+    onStarted?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNew]);
 
   const q = useQuery({ queryKey: ["recurring"], queryFn: () => listFn(), staleTime: 30_000 });
   const rows = q.data ?? [];
@@ -86,7 +94,7 @@ export function RecurringPage() {
     onSuccess: () => {
       invalidate();
       setEditing(null);
-      toast.success("Recorrente salvo");
+      toast.success("Conta fixa salva");
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Falha ao salvar"),
   });
@@ -104,10 +112,10 @@ export function RecurringPage() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
           <Info className="h-3.5 w-3.5" />
-          Recorrentes são lembretes e não entram nos gastos.
+          São lembretes: o gasto só conta quando o banco registra.
         </p>
         <Button size="sm" onClick={() => setEditing(blank())}>
-          <Plus className="mr-1.5 h-4 w-4" /> Novo recorrente
+          <Plus className="mr-1.5 h-4 w-4" /> Nova conta fixa
         </Button>
       </div>
 
@@ -119,11 +127,11 @@ export function RecurringPage() {
       </Card>
 
       <section>
-        <SectionTitle title="Seus recorrentes" />
+        <SectionTitle title="Suas contas fixas" />
         <Card className="p-0">
           {q.isLoading && <p className="p-6 text-center text-sm text-slate-500">Carregando…</p>}
           {!q.isLoading && rows.length === 0 && (
-            <p className="p-6 text-center text-sm text-slate-500">Nenhum recorrente cadastrado.</p>
+            <p className="p-6 text-center text-sm text-slate-500">Nenhuma conta fixa cadastrada.</p>
           )}
           {rows.map((r) => {
             const ent = ENTITIES[r.entity as EntityId];
@@ -196,7 +204,7 @@ function RecurringDialog({
     <Dialog open={Boolean(row)} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{row?.id ? "Editar recorrente" : "Novo recorrente"}</DialogTitle>
+          <DialogTitle>{row?.id ? "Editar conta fixa" : "Nova conta fixa"}</DialogTitle>
         </DialogHeader>
         {d && (
           <div className="space-y-3">

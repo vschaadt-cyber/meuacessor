@@ -4,6 +4,7 @@ import {
   CreditCard,
   CalendarCheck,
   BarChart3,
+  LayoutGrid,
   Settings,
 } from "lucide-react";
 
@@ -21,7 +22,11 @@ export interface Section {
   pages: SubPage[];
 }
 
-/** Navegação principal: 5 abas + Ajustes. Cada aba pode ter sub-telas. */
+/**
+ * Navegação. No computador, todas as seções ficam na lateral. No celular a barra tem
+ * Início, Movimentações, "+", Contas e Mais; o resto se abre por "Mais" (/mais), que lista tudo.
+ * Tela nova: acrescente em `pages` de uma seção e ela aparece nos dois lugares.
+ */
 export const SECTIONS: Section[] = [
   {
     key: "inicio",
@@ -32,11 +37,10 @@ export const SECTIONS: Section[] = [
   {
     key: "movimentacoes",
     title: "Movimentações",
-    short: "Extrato",
     icon: ArrowLeftRight,
     pages: [
       { to: "/extrato", title: "Extrato", subtitle: "Tudo o que entrou e saiu das contas e cartões" },
-      { to: "/notas", title: "Notinhas", subtitle: "Escaneie o QR code da nota e ligue ao gasto do cartão" },
+      { to: "/notas", title: "Notinhas", subtitle: "Registrar a nota e ligar ao gasto do cartão" },
     ],
   },
   {
@@ -47,13 +51,13 @@ export const SECTIONS: Section[] = [
   },
   {
     key: "planejamento",
-    title: "Planejamento",
-    short: "Planejar",
+    title: "Contas e metas",
+    short: "Contas",
     icon: CalendarCheck,
     pages: [
-      { to: "/contas", title: "Contas do mês", subtitle: "Tudo o que vence neste mês" },
+      { to: "/contas", title: "Contas do mês", subtitle: "O que vence, com Pix e boleto para copiar" },
       { to: "/metas", title: "Metas", subtitle: "Limite, guardar e tetos" },
-      { to: "/recorrentes", title: "Recorrentes", subtitle: "Contas fixas e lembretes" },
+      { to: "/recorrentes", title: "Contas fixas", subtitle: "O que se repete todo mês" },
     ],
   },
   {
@@ -75,14 +79,24 @@ export const SETTINGS: Section = {
   icon: Settings,
   pages: [
     { to: "/importar", title: "Bancos conectados", subtitle: "Sincronizar bancos e importar arquivos" },
-    { to: "/saldos", title: "Contas", subtitle: "Contas bancárias e cartões cadastrados" },
+    { to: "/saldos", title: "Saldos", subtitle: "Contas bancárias e cartões cadastrados" },
     { to: "/categorias", title: "Categorias", subtitle: "Como seus gastos são organizados" },
     { to: "/regras", title: "Regras", subtitle: "Classificação automática dos lançamentos" },
-    { to: "/conta", title: "Minha conta", subtitle: "Senha e acesso" },
+    { to: "/conta", title: "Minha conta", subtitle: "Senha, Google e conector do Claude" },
   ],
 };
 
-const ALL = [...SECTIONS, SETTINGS];
+/** Seções com lugar próprio na barra do celular; as outras acendem "Mais". */
+export const TAB_KEYS = ["inicio", "movimentacoes", "planejamento"];
+
+const MORE: Section = {
+  key: "mais",
+  title: "Mais",
+  icon: LayoutGrid,
+  pages: [{ to: "/mais", title: "Mais", subtitle: "Todas as telas do app" }],
+};
+
+const ALL = [...SECTIONS, SETTINGS, MORE];
 
 export function sectionOf(pathname: string): { section: Section; page: SubPage } {
   for (const s of ALL) {

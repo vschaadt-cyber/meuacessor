@@ -34,7 +34,9 @@ Dizer se o dinheiro cobre o que vence, arrumar os gastos sem categoria e sugerir
 - **Tetos:** sugestão em Metas, pela mediana de até 3 meses fechados. Só grava depois do toque em "Usar estes tetos".
 - **Migração `013`:** abre a lista de tipos de `fin_notices.kind` e corrige pagamento de fatura contado como gasto.
 - **Limite conhecido:** o Sicoob não manda parcelas futuras, então a falta pode aparecer menor que a real até a fatura fechar.
-- **Próximo passo:** conferir `/contas` e `/arrumar` com os dados reais.
+- **Conferido com os dados reais** em 02/01/2027, pelas mesmas funções das telas. O cartão dizia que a entrada de costume
+  cobriria a falta mesmo com fatura aberta; a correção do texto está no pull request desta frente, para a próxima publicação.
+- **Próximo passo:** juntar e publicar essa correção, com o ok do Vitor. Ideia seguinte: informar à mão o valor da fatura aberta.
 
 ## Secretária
 

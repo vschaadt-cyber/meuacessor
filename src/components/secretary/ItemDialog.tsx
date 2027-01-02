@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { LifeArea, LifeItem, LifeKind } from "@/core/secretary/agenda";
+import { todayLocal } from "@/core/budget/time";
 import { useLifeMutations } from "@/hooks/useSecretary";
 import { cn } from "@/lib/utils";
 
@@ -27,9 +28,11 @@ const AREA_OPTIONS: [LifeArea, string][] = [
 /** Criar ou editar. Monte só enquanto estiver aberto. */
 export function ItemDialog({
   item,
+  area: initialArea = "pessoal",
   onClose,
 }: {
   item?: LifeItem;
+  area?: LifeArea;
   onClose: () => void;
 }) {
   const { save } = useLifeMutations();
@@ -41,7 +44,7 @@ export function ItemDialog({
   const [time, setTime] = useState(item?.due_time ?? "");
   const [person, setPerson] = useState(item?.person ?? "");
   const [detail, setDetail] = useState(item?.detail ?? "");
-  const [area, setArea] = useState<LifeArea>(item?.area ?? "pessoal");
+  const [area, setArea] = useState<LifeArea>(item?.area ?? initialArea);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -64,7 +67,11 @@ export function ItemDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl sm:max-w-md">
+      <DialogContent
+        // Toque fora não apaga o que foi digitado; o X e o Esc fecham.
+        onInteractOutside={(e) => e.preventDefault()}
+        className="max-h-[92dvh] max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-2xl sm:max-w-md"
+      >
         <DialogHeader>
           <DialogTitle>
             {item ? "Editar anotação" : "Nova anotação"}
@@ -103,6 +110,8 @@ export function ItemDialog({
               <Input
                 id="life-date"
                 type="date"
+                min={kind === "compromisso" ? todayLocal() : undefined}
+                max="2099-12-31"
                 required={kind === "compromisso"}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}

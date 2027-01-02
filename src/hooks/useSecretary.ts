@@ -34,10 +34,13 @@ export function useLifeMutations() {
   const save = useMutation({
     mutationFn: async ({ id, fields }: { id?: string; fields: LifeFields }) => {
       if (id) await patchFn({ data: { id, ...fields } });
-      else await createFn({ data: fields });
+      else return (await createFn({ data: fields })).created;
+      return true;
     },
-    onSuccess: () => {
-      toast.success("Anotado");
+    onSuccess: (created, { id }) => {
+      if (id) toast.success("Alterações salvas");
+      else if (created) toast.success("Anotado");
+      else toast.info("Isso já estava anotado");
       return refresh();
     },
     onError: fail,
@@ -60,6 +63,8 @@ export function useLifeMutations() {
         qc.invalidateQueries({ queryKey: ["budget"] });
       } else if (status !== "open") {
         toast.success(status === "done" ? "Feito" : "Descartado", {
+          duration: 8000,
+          actionButtonStyle: { height: 40, paddingInline: 14 },
           action: {
             label: "Desfazer",
             onClick: () => close.mutate({ item, status: "open" }),

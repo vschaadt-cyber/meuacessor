@@ -108,7 +108,12 @@ export function SecretaryPage({
         </Card>
       ))}
 
-      {adding && <ItemDialog onClose={() => onAdding(false)} />}
+      {adding && (
+        <ItemDialog
+          area={area === "tudo" ? "pessoal" : area}
+          onClose={() => onAdding(false)}
+        />
+      )}
       {editing && (
         <ItemDialog
           key={editing.id}

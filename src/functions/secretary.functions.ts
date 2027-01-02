@@ -4,7 +4,11 @@ import { z } from "zod";
 import { AREAS, KINDS, type LifeItem } from "@/core/secretary/agenda";
 import { requireAuth } from "@/server/middleware";
 
-const date = z.string().date("Data inválida").nullable();
+const date = z
+  .string()
+  .date("Data inválida")
+  .regex(/^20\d\d-/, "Confira o ano da data")
+  .nullable();
 const time = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida")
@@ -20,6 +24,16 @@ const fields = z.object({
 });
 export type LifeFields = z.infer<typeof fields>;
 
+/** A mensagem do primeiro problema, em vez do JSON do zod, porque a tela mostra o erro. */
+const valid =
+  <T extends z.ZodTypeAny>(schema: T) =>
+  (input: z.input<T>): z.output<T> => {
+    const r = schema.safeParse(input);
+    if (!r.success)
+      throw new Error(r.error.issues[0]?.message ?? "Dados inválidos");
+    return r.data;
+  };
+
 export const getLifeItems = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async ({ context }): Promise<LifeItem[]> => {
@@ -29,7 +43,7 @@ export const getLifeItems = createServerFn({ method: "GET" })
 
 export const createLifeItem = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((i: LifeFields) => fields.parse(i))
+  .inputValidator(valid(fields))
   .handler(async ({ context: { sql, userId }, data }) => {
     const { addLifeItem } = await import("@/server/secretary.server");
     const { lockUser } = await import("@/server/receipts.server");
@@ -39,22 +53,20 @@ export const createLifeItem = createServerFn({ method: "POST" })
     });
   });
 
-const patch = fields
-  .partial()
-  .extend({
-    id: z.string().uuid(),
-    status: z.enum(["open", "done", "dismissed"]).optional(),
-  });
+const patch = fields.partial().extend({
+  id: z.string().uuid(),
+  status: z.enum(["open", "done", "dismissed"]).optional(),
+});
 
 export const patchLifeItem = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((i: z.infer<typeof patch>) => patch.parse(i))
+  .inputValidator(valid(patch))
   .handler(async ({ context: { sql, userId }, data: { id, ...rest } }) => {
     const { updateLifeItem } = await import("@/server/secretary.server");
     const { lockUser } = await import("@/server/receipts.server");
     await sql.begin(async (tx) => {
       await lockUser(tx as never, userId);
-      await updateLifeItem(tx as never, userId, id, rest);
+      await updateLifeItem(tx as never, userId, id, rest, false);
     });
     return { ok: true };
   });
@@ -64,8 +76,12 @@ export const deleteReminder = createServerFn({ method: "POST" })
   .inputValidator((i: { id: string }) =>
     z.object({ id: z.string().uuid() }).parse(i),
   )
-  .handler(async ({ context, data }) => {
+  .handler(async ({ context: { sql, userId }, data }) => {
     const { removeReminder } = await import("@/server/secretary.server");
-    await removeReminder(context.sql, context.userId, data.id);
+    const { lockUser } = await import("@/server/receipts.server");
+    await sql.begin(async (tx) => {
+      await lockUser(tx as never, userId);
+      await removeReminder(tx as never, userId, data.id);
+    });
     return { ok: true };
   });

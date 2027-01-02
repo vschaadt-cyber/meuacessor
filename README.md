@@ -22,6 +22,11 @@ Regras em detalhe: `docs/fase1-arquitetura.md`.
 O app é também um servidor MCP (`/mcp`) com OAuth, para perguntar ao Claude sobre o dinheiro e
 fazer anotações simples. Nunca paga nada. Como conectar: `docs/fase2-conector.md`.
 
+## Secretária
+
+Compromissos, pendências e recados em `/secretaria`. O Claude anota a partir do que você pede ou do que
+lê no WhatsApp pessoal; o app não envia mensagens. Detalhes: `docs/secretaria.md`.
+
 ## Google Agenda e Drive (opcional)
 
 Vencimentos, fechamento das faturas e revisões no calendário "Meu Acessor"; comprovantes, boletos e a

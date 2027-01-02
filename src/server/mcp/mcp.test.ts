@@ -640,6 +640,29 @@ describe.skipIf(!url)("conector MCP (com banco)", () => {
     expect(list[1]).toMatchObject({ origem: "whatsapp", area: "pessoal" });
     expect(JSON.stringify(list)).not.toContain("123.456");
 
+    // Mesmo título de outra pessoa é outra anotação; dia que já passou é recusado.
+    const calls = await add([
+      { tipo: "recado", titulo: "Ligar de volta", pessoa: "Ana" },
+      { tipo: "recado", titulo: "Ligar de volta", pessoa: "Bia" },
+    ]);
+    expect(calls.data.itens.map((i: any) => i.situacao)).toEqual(["anotado", "anotado"]);
+    for (const i of calls.data.itens)
+      await tool(access, "atualizar_anotacao", { ref: i.ref, situacao: "feito" });
+    expect(
+      (await add([{ tipo: "compromisso", titulo: "Ontem", data: "2020-01-01" }])).error,
+    ).toBe(true);
+
+    // O que o dono digita fica inteiro no app, mas sai mascarado para o Claude.
+    const { addLifeItem, listLifeItems, updateLifeItem } = await import("../secretary.server");
+    const phone = await addLifeItem(sql, userId, {
+      kind: "pendencia",
+      title: "Ligar 47 99999-1234",
+      origin: "manual",
+    });
+    expect((await listLifeItems(sql, userId)).some((i) => i.title === "Ligar 47 99999-1234")).toBe(true);
+    expect(JSON.stringify(await agenda())).not.toContain("99999");
+    await updateLifeItem(sql, userId, phone.id, { status: "done" }, false);
+
     // Um item inválido não deixa nada pela metade.
     const bad = await add([
       { tipo: "pendencia", titulo: "Não pode ficar" },

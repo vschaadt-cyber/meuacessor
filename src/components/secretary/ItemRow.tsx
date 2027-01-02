@@ -1,4 +1,11 @@
-import { Bell, CalendarClock, Check, MessageCircle, X } from "lucide-react";
+import {
+  Bell,
+  CalendarClock,
+  Check,
+  MessageCircle,
+  Trash2,
+  X,
+} from "lucide-react";
 import type { LifeItem } from "@/core/secretary/agenda";
 import { dayDiff } from "@/core/budget/time";
 import { useLifeMutations } from "@/hooks/useSecretary";
@@ -79,12 +86,20 @@ export function ItemRow({
         type="button"
         aria-label={`${reminder ? "Remover lembrete" : "Marcar como feito"}: ${item.title}`}
         disabled={close.isPending}
-        onClick={() => close.mutate({ item, status: "done" })}
+        onClick={() => {
+          // Lembrete é excluído de vez: confirma antes.
+          if (!reminder || confirm(`Excluir o lembrete "${item.title}"?`))
+            close.mutate({ item, status: "done" });
+        }}
         className="group flex h-11 w-11 shrink-0 items-center justify-center disabled:opacity-50"
       >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-slate-300 text-transparent transition group-hover:border-emerald-600 group-hover:text-emerald-600">
-          <Check className="h-3.5 w-3.5" />
-        </span>
+        {reminder ? (
+          <Trash2 className="h-4 w-4 text-slate-400 group-hover:text-rose-600" />
+        ) : (
+          <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-slate-300 text-transparent transition group-hover:border-emerald-600 group-hover:text-emerald-600">
+            <Check className="h-3.5 w-3.5" />
+          </span>
+        )}
       </button>
       {onEdit && !reminder ? (
         <button

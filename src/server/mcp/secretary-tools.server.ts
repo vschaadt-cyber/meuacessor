@@ -37,7 +37,10 @@ interface Kit<T> {
   ToolError: new (message: string) => Error;
 }
 
-const DATE = z.string().date("use AAAA-MM-DD");
+const DATE = z
+  .string()
+  .date("use AAAA-MM-DD")
+  .regex(/^20\d\d-/, "confira o ano");
 const TIME = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "use HH:MM");
 const S = (description: string) => ({ type: "string", description });
 
@@ -119,7 +122,7 @@ export function secretaryTools<T>({ define, locked, ToolError }: Kit<T>): T[] {
         description:
           "Anota até 20 itens: compromisso (tem data), pendencia (algo que o dono precisa fazer) ou recado (alguém espera resposta dele). " +
           "Escreva títulos curtos com as suas palavras; não copie a conversa nem ponha senha, código, documento, telefone ou chave Pix. " +
-          "Item tirado do WhatsApp leva em mensagem_whatsapp o id da mensagem, para não repetir nem voltar depois de descartado.",
+          "Item tirado do WhatsApp leva em mensagem_whatsapp o id da mensagem, para não repetir nem voltar depois de descartado; cada mensagem gera um item só, então junte no mesmo item tudo o que ela pede.",
         write: true,
         input: z.object({ itens: z.array(ITEM).min(1).max(20) }),
         run: (ctx, a: { itens: z.infer<typeof ITEM>[] }) =>
@@ -201,15 +204,21 @@ export function secretaryTools<T>({ define, locked, ToolError }: Kit<T>): T[] {
               aberto: "open",
             } as const;
             await locked(ctx, (tx) =>
-              updateLifeItem(tx, ctx.userId, a.ref, {
-                status: a.situacao
-                  ? status[a.situacao as keyof typeof status]
-                  : undefined,
-                title: a.titulo,
-                detail: a.detalhe,
-                due_on: a.data,
-                due_time: a.hora,
-              }),
+              updateLifeItem(
+                tx,
+                ctx.userId,
+                a.ref,
+                {
+                  status: a.situacao
+                    ? status[a.situacao as keyof typeof status]
+                    : undefined,
+                  title: a.titulo,
+                  detail: a.detalhe,
+                  due_on: a.data,
+                  due_time: a.hora,
+                },
+                true,
+              ),
             );
             return { ok: true };
           }),
